@@ -81,7 +81,7 @@ struct MongoDocumentEditor: View {
             .task {
                 guard draft == nil else { return }
                 do { draft = try MongoDocumentDraft(mode: mode, originalJSON: originalJSON) }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = DatabaseErrorFormatter.message(for: error) }
             }
             .sheet(item: $review) { review in
                 MongoDocumentMutationReview(context: context, request: review.request) {
@@ -158,7 +158,7 @@ struct MongoDocumentEditor: View {
             }
             showsJSON = json
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = DatabaseErrorFormatter.message(for: error) }
     }
 
     private func prepareReview() {
@@ -170,7 +170,7 @@ struct MongoDocumentEditor: View {
             }
             review = MongoMutationReview(request: try draft.request(collection: context.collection))
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = DatabaseErrorFormatter.message(for: error) }
     }
 }
 
@@ -242,7 +242,7 @@ private struct MongoDocumentMutationReview: View {
                 task = nil
                 onSaved()
             } catch {
-                self.error = error.localizedDescription
+                self.error = DatabaseErrorFormatter.message(for: error)
                 if case MongoConnectionError.commitUnknown = error { commitUnknown = true }
                 // Cancellation can arrive after commit was sent. Never offer a blind retry from this preview.
                 if error is CancellationError { commitUnknown = true; self.error = MongoConnectionError.commitUnknown.localizedDescription }

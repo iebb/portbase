@@ -52,7 +52,30 @@ struct ConnectionIssue: Equatable {
         [.certificateUntrusted, .certificateHostname, .certificateExpired, .tlsUnavailable, .tlsHandshake].contains(kind)
     }
 
+    /// Whether the message is a database server's own report on a statement it was given, which is about
+    /// the SQL and never about the connection. Its words are the user's: a column named `hostname` or a
+    /// value reading "timeout" says nothing of certificates or the network. Refusing a sign-in is the one
+    /// thing a server reports this way that is about connecting.
+    static func isStatementError(_ message: String) -> Bool {
+        // PostgreSQL: "Database error 42703: …" in the app's language. Classes 08, 28, 53 and 57 are the
+        // connection, the sign-in, resources and the server shutting down.
+        let marker = "\u{1}"
+        let format = L10n.format("Database error %@: %@", marker, "")
+        if let prefix = format.components(separatedBy: marker).first, !prefix.isEmpty, message.hasPrefix(prefix) {
+            let state = message.dropFirst(prefix.count).prefix(5)
+            let isState = state.count == 5 && state.allSatisfy { $0.isASCII && ($0.isNumber || $0.isUppercase) }
+            return isState && !["08", "28", "53", "57"].contains(String(state.prefix(2)))
+        }
+        // MySQL and MariaDB, as the driver describes what the server sent.
+        for prefix in ["MySQL error: Server error: ", "MySQL error: Duplicate entry: ", "MySQL error: Invalid syntax: "] where message.hasPrefix(prefix) {
+            let text = message.dropFirst(prefix.count).lowercased()
+            return !["access denied", "is not allowed to connect", "too many connections", "host '"].contains { text.contains($0) }
+        }
+        return false
+    }
+
     static func classify(_ message: String) -> ConnectionIssue {
+        if isStatementError(message) { return ConnectionIssue(kind: .other, details: message) }
         let text = message.lowercased()
         func has(_ needles: String...) -> Bool { needles.contains { text.contains($0) } }
         // Bare "tls" or "ssl" must be whole words, so identifiers such as ssl_mode in SQL errors don't match.

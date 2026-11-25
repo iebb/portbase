@@ -65,7 +65,7 @@ struct SQLiteConnectionSection: View {
                 profile.defaultDatabase = "main"
                 if profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { profile.name = file.displayName }
             } catch is CancellationError { }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = DatabaseErrorFormatter.message(for: error) }
         }
     }
 }
@@ -108,7 +108,7 @@ private struct SQLiteLocalFilesView: View {
                         try SQLiteFileStore.shared.remove(fileName: file.fileName)
                         if profile.sqliteFileName == file.fileName { profile.sqliteFileName = nil }
                         reload()
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = DatabaseErrorFormatter.message(for: error) }
                 }
             } message: { _ in
                 Text("This permanently deletes the local database. Bookmarks that use it will need another file.")
@@ -122,6 +122,6 @@ private struct SQLiteLocalFilesView: View {
 
     private func reload() {
         do { files = try SQLiteFileStore.shared.files(); error = nil }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = DatabaseErrorFormatter.message(for: error) }
     }
 }

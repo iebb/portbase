@@ -110,6 +110,45 @@ final class ConnectionImportAndIssueTests: XCTestCase {
         XCTAssertTrue(ConnectionIssue.classify("CERTIFICATE_VERIFY_FAILED").isSecurityIssue)
         XCTAssertEqual(ConnectionIssue.classify("raw text").details, "raw text")
     }
+
+    /// A server's report on a statement is about the SQL, whatever words the user's own names and values
+    /// put in it. It used to open the connection banner: a mistyped column called `hostname` was shown as
+    /// a certificate that didn't match the host.
+    func testAStatementErrorIsNeverAConnectionProblem() {
+        let statements = [
+            L10n.format("Database error %@: %@", "42703", "column \"hostname\" does not exist"),
+            L10n.format("Database error %@: %@", "42P01", "relation \"connection_timeout\" does not exist"),
+            L10n.format("Database error %@: %@", "23505", "duplicate key value violates unique constraint \"hosts_pkey\"") + "\nKey (hostname)=(db.internal) already exists.",
+            L10n.format("Database error %@: %@", "22P02", "invalid input syntax for type integer: \"connection refused\""),
+            L10n.format("Database error %@: %@", "42883", "operator does not match any of the argument types"),
+            L10n.format("Database error %@: %@", "23514", "new row for relation \"jobs\" violates check constraint \"timeout_positive\""),
+            "MySQL error: Server error: Unknown column 'hostname' in 'field list'",
+            "MySQL error: Server error: Table 'app.ssl' doesn't exist",
+            "MySQL error: Duplicate entry: Duplicate entry 'timeout' for key 'settings.PRIMARY'",
+            "MySQL error: Invalid syntax: You have an error in your SQL syntax near 'certificate has expired' at line 1",
+        ]
+        for message in statements {
+            XCTAssertTrue(ConnectionIssue.isStatementError(message), message)
+            XCTAssertEqual(ConnectionIssue.classify(message).kind, .other, message)
+            XCTAssertFalse(ConnectionIssue.isConnectionProblem(message), message)
+            XCTAssertEqual(ConnectionIssue.classify(message).details, message)
+        }
+        // What a server says about connecting and signing in is still about the connection.
+        let connecting: [(String, ConnectionIssue.Kind)] = [
+            (L10n.format("Database error %@: %@", "28P01", "password authentication failed for user \"app\""), .authentication),
+            (L10n.format("Database error %@: %@", "28000", "no pg_hba.conf entry for host \"10.0.0.5\", user \"app\", database \"app\", no encryption"), .other),
+            (L10n.format("Database error %@: %@", "57014", "canceling statement due to statement timeout"), .timeout),
+            ("MySQL error: Server error: Access denied for user 'app'@'10.0.0.5' (using password: YES)", .authentication),
+            ("MySQL error: Connection closed.", .other),
+        ]
+        for (message, kind) in connecting {
+            XCTAssertFalse(ConnectionIssue.isStatementError(message), message)
+            XCTAssertEqual(ConnectionIssue.classify(message).kind, kind, message)
+        }
+        XCTAssertFalse(ConnectionIssue.isStatementError("Database error"))
+        XCTAssertFalse(ConnectionIssue.isStatementError(L10n.format("Database error %@: %@", "", "no state")))
+        XCTAssertFalse(ConnectionIssue.isStatementError("column \"hostname\" does not exist"))
+    }
 }
 
 @MainActor

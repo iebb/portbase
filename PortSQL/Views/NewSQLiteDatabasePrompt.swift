@@ -23,7 +23,7 @@ private struct NewSQLiteDatabasePrompt: ViewModifier {
                         do {
                             try await LocalSQLiteDatabase.create(named: requested, bookmarks: bookmarks, workspace: workspace)
                             onCreated()
-                        } catch { self.error = error.localizedDescription }
+                        } catch { self.error = DatabaseErrorFormatter.message(for: error) }
                     }
                 }
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

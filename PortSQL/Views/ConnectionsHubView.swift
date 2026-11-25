@@ -184,7 +184,7 @@ struct ConnectionsHubView: View {
             try workspace.importConnection(from: query)
             query = ""
         } catch {
-            importError = error.localizedDescription
+            importError = DatabaseErrorFormatter.message(for: error)
         }
     }
 

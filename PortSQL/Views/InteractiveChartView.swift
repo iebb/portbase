@@ -309,7 +309,7 @@ struct VisualizationChartPreview: View {
         do {
             let url = try ChartExportService.write(preset: preset, result: data.result, points: data.points, xMode: data.xMode, dateFilter: dateFilter, format: format)
             shareItem = ChartShareItem(url: url)
-        } catch { exportError = error.localizedDescription }
+        } catch { exportError = DatabaseErrorFormatter.message(for: error) }
     }
 }
 

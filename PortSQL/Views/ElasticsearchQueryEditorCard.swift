@@ -127,6 +127,6 @@ struct ElasticsearchQueryEditorCard: View {
     private func validate() -> Bool {
         sync()
         do { _ = try ElasticsearchQueryService.parse(workspace.queryText); return true }
-        catch { validationMessage = error.localizedDescription; return false }
+        catch { validationMessage = DatabaseErrorFormatter.message(for: error); return false }
     }
 }

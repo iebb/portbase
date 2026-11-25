@@ -145,10 +145,10 @@ enum ClickHouseDataTransfer {
         } catch let error as DataTransferError {
             if case .partialImport = error { throw error }
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: DatabaseErrorFormatter.message(for: error))
         } catch {
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : DatabaseErrorFormatter.message(for: error))
         }
         return DataTransferResult(rowCount: completed, fileURL: nil)
     }
@@ -342,10 +342,10 @@ enum ElasticsearchDataTransfer {
         } catch let error as DataTransferError {
             if case .partialImport = error { throw error }
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: DatabaseErrorFormatter.message(for: error))
         } catch {
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : DatabaseErrorFormatter.message(for: error))
         }
         return DataTransferResult(rowCount: completed, fileURL: nil)
     }

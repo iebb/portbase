@@ -334,7 +334,7 @@ enum RedisDatabaseClient {
             } catch {
                 completed += written.value
                 let reason: String
-                if case RedisClientError.server = error { reason = error.localizedDescription }
+                if case RedisClientError.server = error { reason = DatabaseErrorFormatter.message(for: error) }
                 else if error is RedisRedirect { reason = RedisClientError.clusterRedirect.localizedDescription }
                 else if error is CancellationError { reason = L10n.text("Cancelled") }
                 else { reason = RedisClientError.writeOutcomeUnknown.localizedDescription }
@@ -372,10 +372,10 @@ enum RedisDatabaseClient {
         } catch let error as DataTransferError {
             if case .partialImport = error { throw error }
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: DatabaseErrorFormatter.message(for: error))
         } catch {
             guard completed > 0 else { throw error }
-            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : error.localizedDescription)
+            throw DataTransferError.partialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : DatabaseErrorFormatter.message(for: error))
         }
         return DataTransferResult(rowCount: completed, fileURL: nil)
     }

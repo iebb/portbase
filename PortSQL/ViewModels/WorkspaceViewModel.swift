@@ -760,7 +760,7 @@ final class WorkspaceViewModel: ObservableObject {
             refreshAssist()
             return true
         } catch {
-            parameterErrorMessage = error.localizedDescription
+            parameterErrorMessage = DatabaseErrorFormatter.message(for: error)
             return false
         }
     }

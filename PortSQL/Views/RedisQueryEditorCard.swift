@@ -10,7 +10,7 @@ struct RedisQueryEditorCard: View {
     private var validation: String? {
         guard !workspace.queryText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         do { _ = try RedisCommandService.parse(workspace.queryText); return nil }
-        catch { return error.localizedDescription }
+        catch { return DatabaseErrorFormatter.message(for: error) }
     }
 
     var body: some View {

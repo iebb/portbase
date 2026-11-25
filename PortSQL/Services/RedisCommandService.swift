@@ -207,7 +207,7 @@ enum RedisCommandService {
                 message: L10n.text("This Redis command changes data. Review the exact command before running it.") + "\n\n" + command.preview,
                 requiresConfirmation: true, blocksExecution: false)
         } catch {
-            return SQLSafetyAssessment(title: L10n.text("Redis command"), message: error.localizedDescription,
+            return SQLSafetyAssessment(title: L10n.text("Redis command"), message: DatabaseErrorFormatter.message(for: error),
                                        requiresConfirmation: false, blocksExecution: true)
         }
     }

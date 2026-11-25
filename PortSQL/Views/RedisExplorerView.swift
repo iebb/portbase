@@ -189,7 +189,7 @@ struct RedisExplorerView: View {
                     rows: keys.map { QueryRow(cells: [RedisBytes.cell($0.bytes)]) }, executionSummary: "", generatedMutation: nil,
                     profiles: [], sourceTableReference: nil, isTruncated: truncated)
             } catch is CancellationError { }
-            catch { if generation == token { self.error = error.localizedDescription } }
+            catch { if generation == token { self.error = DatabaseErrorFormatter.message(for: error) } }
             if generation == token { isLoading = false; task = nil }
         }
     }
@@ -312,7 +312,7 @@ struct RedisKeyInspector: View {
                 guard generation == token else { return }
                 inspection = value; currentCursor = cursor
             } catch is CancellationError { }
-            catch { if generation == token { self.error = error.localizedDescription } }
+            catch { if generation == token { self.error = DatabaseErrorFormatter.message(for: error) } }
             if generation == token { isLoading = false; task = nil }
         }
     }
@@ -406,7 +406,7 @@ private struct RedisMutationEditor: View {
                         }
                         encoding.wrappedValue = next
                         error = nil
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = DatabaseErrorFormatter.message(for: error) }
                 }), options: RedisByteEncoding.allCases.map { PortbaseChoice(value: $0, title: L10n.text($0.rawValue)) })
                 .accessibilityLabel("Encoding")
             }
@@ -455,10 +455,10 @@ private struct RedisMutationEditor: View {
                     onSaved(); dismiss()
                 } catch {
                     if case RedisClientError.writeOutcomeUnknown = error { outcomeUnknown = true }
-                    self.error = error.localizedDescription
+                    self.error = DatabaseErrorFormatter.message(for: error)
                     isRunning = false; task = nil
                 }
             }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = DatabaseErrorFormatter.message(for: error) }
     }
 }

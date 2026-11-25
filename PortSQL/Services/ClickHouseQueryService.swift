@@ -44,7 +44,7 @@ enum ClickHouseQueryService {
                 message: L10n.text("This statement can change database data. Review it carefully before running it against a live database."),
                 requiresConfirmation: true, blocksExecution: false)
         } catch {
-            return SQLSafetyAssessment(title: L10n.text("Query"), message: error.localizedDescription,
+            return SQLSafetyAssessment(title: L10n.text("Query"), message: DatabaseErrorFormatter.message(for: error),
                 requiresConfirmation: false, blocksExecution: true)
         }
     }

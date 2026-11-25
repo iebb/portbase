@@ -128,7 +128,7 @@ enum MongoQueryService {
                 blocksExecution: readOnly
             )
         } catch {
-            return SQLSafetyAssessment(title: L10n.text("Execution failed"), message: error.localizedDescription,
+            return SQLSafetyAssessment(title: L10n.text("Execution failed"), message: DatabaseErrorFormatter.message(for: error),
                                        requiresConfirmation: false, blocksExecution: true)
         }
     }

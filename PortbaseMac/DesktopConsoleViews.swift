@@ -466,7 +466,7 @@ struct DesktopMongoEditor: View {
         guard let index = workspace.mongoDraft.stages.firstIndex(where: { $0.id == id }), workspace.mongoDraft.stages.indices.contains(index + delta) else { return }
         workspace.mongoDraft.stages.swapAt(index, index + delta)
     }
-    private func perform(_ action: () throws -> Void) { do { try action(); validation = nil } catch { validation = error.localizedDescription } }
+    private func perform(_ action: () throws -> Void) { do { try action(); validation = nil } catch { validation = DatabaseErrorFormatter.message(for: error) } }
 }
 
 struct DesktopJSONField: View {

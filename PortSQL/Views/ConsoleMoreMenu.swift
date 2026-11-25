@@ -51,7 +51,7 @@ struct ConsoleMoreMenu: View {
                     .disabled(workspace.isRunning)
                 Button("Share Script", systemImage: "doc.text") {
                     do { sharedScript = SharedConsoleScript(url: try ScriptFileService.export(script, engine: workspace.selectedBookmark?.engine)) }
-                    catch { self.error = error.localizedDescription }
+                    catch { self.error = DatabaseErrorFormatter.message(for: error) }
                 }
                 .disabled(script.isEmpty)
             }
@@ -89,7 +89,7 @@ struct ConsoleMoreMenu: View {
             do {
                 let text = try ScriptFileService.read(result.get())
                 if !script.isEmpty && script != text { pendingScript = text; confirmsReplacement = true } else { open(text) }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = DatabaseErrorFormatter.message(for: error) }
         }
         .confirmationDialog("Replace current query?", isPresented: $confirmsReplacement, titleVisibility: .visible) {
             Button("Replace Query", role: .destructive) { if let pendingScript { open(pendingScript) }; pendingScript = nil }

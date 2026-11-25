@@ -1017,7 +1017,7 @@ struct AssistantSettingsSections: View {
             }
             settings.documents.append(AssistantContextDocument(name: url.lastPathComponent, text: text))
         } catch {
-            importError = error.localizedDescription
+            importError = DatabaseErrorFormatter.message(for: error)
         }
     }
 }

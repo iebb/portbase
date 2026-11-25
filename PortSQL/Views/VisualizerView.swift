@@ -612,7 +612,7 @@ struct VisualizerComposerSheet: View {
         } catch {
             await MainActor.run {
                 expandedPreviewResult = nil
-                expandedPreviewError = error.localizedDescription
+                expandedPreviewError = DatabaseErrorFormatter.message(for: error)
                 isLoadingExpandedPreview = false
             }
         }

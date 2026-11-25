@@ -89,7 +89,7 @@ enum ElasticsearchQueryService {
             return SQLSafetyAssessment(title: L10n.text("Confirm write"),
                 message: command.preview, requiresConfirmation: true, blocksExecution: false)
         } catch {
-            return SQLSafetyAssessment(title: L10n.text("Query"), message: error.localizedDescription,
+            return SQLSafetyAssessment(title: L10n.text("Query"), message: DatabaseErrorFormatter.message(for: error),
                 requiresConfirmation: false, blocksExecution: true)
         }
     }

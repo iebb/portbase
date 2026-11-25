@@ -398,6 +398,6 @@ struct DesktopStructureView: View {
         loadingDetails = true
         defer { loadingDetails = false }
         do { details = try await DatabaseService.shared.schemaObjectDetails(object, profile: profile, database: workspace.activeDatabaseName) }
-        catch { detailsError = error.localizedDescription }
+        catch { detailsError = DatabaseErrorFormatter.message(for: error) }
     }
 }

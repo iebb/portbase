@@ -154,7 +154,7 @@ struct ResultsCard: View {
                             try await workspace.deleteSchemaColumn(target.column, from: target.table)
                         } catch {
                             await MainActor.run {
-                                workspace.errorMessage = error.localizedDescription
+                                workspace.errorMessage = DatabaseErrorFormatter.message(for: error)
                             }
                         }
                     }
@@ -500,7 +500,7 @@ private struct SchemaColumnEditorSheet: View {
             pendingPlan = try currentPlan()
             isConfirmingSchemaChange = true
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = DatabaseErrorFormatter.message(for: error)
         }
     }
 
@@ -516,7 +516,7 @@ private struct SchemaColumnEditorSheet: View {
         } catch {
             await MainActor.run {
                 isSaving = false
-                errorMessage = error.localizedDescription
+                errorMessage = DatabaseErrorFormatter.message(for: error)
             }
         }
     }

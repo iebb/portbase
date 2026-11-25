@@ -4,10 +4,7 @@ import PostgresNIO
 
 enum SQLQueryDiagnostic {
     static func message(for error: Error) -> String {
-        if let error = error as? PSQLError, let message = error.serverInfo?[.message] {
-            return L10n.format("Database error %@: %@", error.serverInfo?[.sqlState] ?? "", message)
-        }
-        return DatabaseErrorFormatter.message(for: error)
+        DatabaseErrorFormatter.message(for: error)
     }
 
     static func range(for error: Error, sql: String) -> NSRange? {

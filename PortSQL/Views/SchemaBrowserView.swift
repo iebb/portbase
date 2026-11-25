@@ -133,7 +133,7 @@ struct SchemaObjectView: View {
             loading = true; error = nil
             defer { loading = false }
             do { details = try await DatabaseService.shared.schemaObjectDetails(object, profile: profile, database: workspace.activeDatabaseName) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = DatabaseErrorFormatter.message(for: error) }
         }
     }
 }

@@ -87,7 +87,7 @@ struct ConnectionStringImportSection: View {
             generated = ConnectionStringImporter.connectionString(for: result.profile) ?? ""
             text = generated
         } catch {
-            self.error = error.localizedDescription
+            self.error = DatabaseErrorFormatter.message(for: error)
             notices = []
             applied = false
         }

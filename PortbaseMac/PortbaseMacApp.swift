@@ -156,7 +156,7 @@ struct DesktopCommands: Commands {
             workspace.activeBoundQuery = nil
             if workspace.isDocumentDatabase { workspace.mongoDraft.mode = .command }
             consoles.rename(consoles.selectedID, title: url.lastPathComponent)
-        } catch { consoles.active.workspace.errorMessage = error.localizedDescription }
+        } catch { consoles.active.workspace.errorMessage = DatabaseErrorFormatter.message(for: error) }
     }
     static func save(workspace: WorkspaceViewModel) {
         let panel = NSSavePanel()
@@ -172,6 +172,6 @@ struct DesktopCommands: Commands {
                 script = workspace.activeBoundQuery?.sql == workspace.queryText ? workspace.activeBoundQuery?.sourceSQL ?? workspace.queryText : workspace.queryText
             }
             try Data(script.utf8).write(to: url, options: .atomic)
-        } catch { workspace.errorMessage = error.localizedDescription }
+        } catch { workspace.errorMessage = DatabaseErrorFormatter.message(for: error) }
     }
 }

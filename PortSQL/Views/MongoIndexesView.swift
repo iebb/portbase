@@ -81,7 +81,7 @@ struct MongoIndexesView: View {
             try Task.checkCancellation()
             indexes = result.indexes; truncated = result.truncated
         } catch is CancellationError { }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = DatabaseErrorFormatter.message(for: error) }
     }
 }
 

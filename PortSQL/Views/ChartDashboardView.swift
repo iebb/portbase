@@ -220,7 +220,7 @@ private struct ChartDashboard: View, @MainActor Equatable {
         do {
             shareItem = ChartShareItem(url: try ChartExportService.writePage(title: page.title, subtitle: facts.joined(separator: " · "),
                                                                              charts: charts, format: format))
-        } catch { exportError = error.localizedDescription }
+        } catch { exportError = DatabaseErrorFormatter.message(for: error) }
     }
 
     private func savePageName() {
@@ -695,7 +695,7 @@ private struct ChartTile: View {
             } catch is CancellationError {
                 // Stopped by the person; the previous result stays.
             } catch {
-                runError = Task.isCancelled ? nil : error.localizedDescription
+                runError = Task.isCancelled ? nil : DatabaseErrorFormatter.message(for: error)
             }
             isRunning = false
             runTask = nil

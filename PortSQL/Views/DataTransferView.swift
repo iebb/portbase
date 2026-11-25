@@ -93,7 +93,7 @@ struct DataTransferSheet: View {
             .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: [.commaSeparatedText, .json, .plainText]) { result in
                 switch result {
                 case .success(let url): model.loadFile(url)
-                case .failure(let error): model.errorMessage = error.localizedDescription
+                case .failure(let error): model.errorMessage = DatabaseErrorFormatter.message(for: error)
                 }
             }
             .confirmationDialog("Confirm Import", isPresented: $confirmsImport, titleVisibility: .visible) {
@@ -457,7 +457,7 @@ struct DataTransferSheet: View {
     private func finish(error: Error, id: UUID) {
         guard operationID == id else { return }
         isWorking = false
-        errorMessage = error is CancellationError ? L10n.text("Cancelled") : error.localizedDescription
+        errorMessage = error is CancellationError ? L10n.text("Cancelled") : DatabaseErrorFormatter.message(for: error)
     }
     private func progressCallback(id: UUID) -> @Sendable (DataTransferProgress) -> Void {
         { [weak self] update in Task { @MainActor in if self?.operationID == id { self?.progress = update } } }

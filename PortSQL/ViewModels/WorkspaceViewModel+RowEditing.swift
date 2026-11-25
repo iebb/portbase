@@ -145,8 +145,8 @@ extension WorkspaceViewModel {
     func stageGridValues(_ values: [(cell: ResultGridCellKey, value: String?)]) -> String? {
         do { try stageCellValues(values); return nil }
         catch {
-            pendingEditError = error.localizedDescription
-            return error.localizedDescription
+            pendingEditError = DatabaseErrorFormatter.message(for: error)
+            return DatabaseErrorFormatter.message(for: error)
         }
     }
 
@@ -216,8 +216,8 @@ extension WorkspaceViewModel {
         field.isNull = false
         do { try stageCell(rowID: result.rows[rowIndex].id, columnIndex: columnIndex, field: field); return nil }
         catch {
-            pendingEditError = error.localizedDescription
-            return error.localizedDescription
+            pendingEditError = DatabaseErrorFormatter.message(for: error)
+            return DatabaseErrorFormatter.message(for: error)
         }
     }
 
@@ -225,7 +225,7 @@ extension WorkspaceViewModel {
         guard var field = editableField(rowIndex: rowIndex, columnIndex: columnIndex), field.column.isNullable else { return }
         field.isNull = true
         do { try stageCell(rowID: result.rows[rowIndex].id, columnIndex: columnIndex, field: field) }
-        catch { pendingEditError = error.localizedDescription }
+        catch { pendingEditError = DatabaseErrorFormatter.message(for: error) }
     }
 
     func revertPendingCell(rowIndex: Int, columnIndex: Int) {
@@ -321,7 +321,7 @@ extension WorkspaceViewModel {
     /// The statements for every pending change, in row order, or a message saying why they can't be written.
     func plannedPendingWrites() -> Result<[PendingWrite], PendingWriteError> {
         guard let bookmark = selectedBookmark else { return .failure(.init(L10n.text("Choose a server first."))) }
-        do { try enforceWritableConnection(bookmark) } catch { return .failure(.init(error.localizedDescription)) }
+        do { try enforceWritableConnection(bookmark) } catch { return .failure(.init(DatabaseErrorFormatter.message(for: error))) }
         let missingKey = PendingWriteError(L10n.text("This row cannot be saved because the primary key context is missing."))
         guard let editPlan else { return .failure(missingKey) }
         var writes: [PendingWrite] = []
@@ -547,7 +547,7 @@ extension WorkspaceViewModel {
         do {
             try enforceWritableConnection(bookmark)
         } catch {
-            dataEditorErrorMessage = error.localizedDescription
+            dataEditorErrorMessage = DatabaseErrorFormatter.message(for: error)
             return
         }
 
@@ -614,7 +614,7 @@ extension WorkspaceViewModel {
                     self.mutationToken = nil
                     self.mutationTask = nil
                     self.isSavingMutation = false
-                    self.dataEditorErrorMessage = error.localizedDescription
+                    self.dataEditorErrorMessage = DatabaseErrorFormatter.message(for: error)
                 }
             }
         }

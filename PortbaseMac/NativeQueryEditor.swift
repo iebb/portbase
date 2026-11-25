@@ -545,7 +545,7 @@ struct ScriptActivitySheet: View {
                 let panel = NSSavePanel(); panel.nameFieldStringValue = url.lastPathComponent
                 if panel.runModal() == .OK, let target = panel.url {
                     do { try Data(contentsOf: url).write(to: target, options: .atomic); dismiss() }
-                    catch { self.error = error.localizedDescription }
+                    catch { self.error = DatabaseErrorFormatter.message(for: error) }
                 }
             }.keyboardShortcut(.defaultAction)
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

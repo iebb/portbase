@@ -22,7 +22,7 @@ struct ScriptFilesButton: View {
                 .disabled(workspace.isRunning)
             Button("Share Script", systemImage: "square.and.arrow.up") {
                 do { sharedFile = SharedScriptFile(url: try ScriptFileService.export(script, engine: workspace.selectedBookmark?.engine)) }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = DatabaseErrorFormatter.message(for: error) }
             }
             .disabled(script.isEmpty)
         } label: {
@@ -35,7 +35,7 @@ struct ScriptFilesButton: View {
                 let text = try ScriptFileService.read(result.get())
                 if !script.isEmpty && script != text { pendingText = text; confirmsReplacement = true }
                 else { open(text) }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = DatabaseErrorFormatter.message(for: error) }
         }
         .confirmationDialog("Replace current query?", isPresented: $confirmsReplacement, titleVisibility: .visible) {
             Button("Replace Query", role: .destructive) { if let pendingText { open(pendingText) }; pendingText = nil }

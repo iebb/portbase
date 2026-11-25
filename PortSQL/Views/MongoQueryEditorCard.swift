@@ -145,7 +145,7 @@ struct MongoQueryEditorCard: View {
 
     private var commandPreview: String {
         do { return try workspace.mongoDraft.command(fallbackCollection: workspace.selectedExplorerTable?.name) }
-        catch { return error.localizedDescription }
+        catch { return DatabaseErrorFormatter.message(for: error) }
     }
 
     private func move(_ id: UUID, by delta: Int) {
@@ -156,7 +156,7 @@ struct MongoQueryEditorCard: View {
 
     private func perform(_ action: () throws -> Void) {
         do { try action(); validationMessage = nil }
-        catch { validationMessage = error.localizedDescription }
+        catch { validationMessage = DatabaseErrorFormatter.message(for: error) }
     }
 
     private func tool(_ title: String, icon: String, action: @escaping () throws -> Void) -> some View {

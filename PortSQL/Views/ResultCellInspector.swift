@@ -177,7 +177,7 @@ struct ResultCellInspector: View {
         .onAppear { if draft == nil { draft = selection.edit?.field } }
         .task {
             do { file = try ResultInspectionService.export(selection.cell) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = DatabaseErrorFormatter.message(for: error) }
         }
         .onDisappear { if let file { try? FileManager.default.removeItem(at: file) } }
     }
