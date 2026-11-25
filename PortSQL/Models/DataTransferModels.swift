@@ -51,7 +51,9 @@ struct DataImportPlan: Sendable {
     /// Redis: the source column that names each record's hash; `tableName` is the key prefix.
     var keyColumn: String? = nil
 
-    func statement(engine: DatabaseEngine) throws -> String {
+    /// The statement the import runs, as shown before it starts. For a SQL table, `rows` is how many
+    /// records one statement carries: every value is still its own bound parameter.
+    func statement(engine: DatabaseEngine, rows: Int = 1) throws -> String {
         let included = mappings.filter { !$0.targetName.isEmpty }
         if engine == .redis {
             guard let keyColumn, !keyColumn.isEmpty, !included.isEmpty, Set(included.map(\.targetName)).count == included.count else {
@@ -80,8 +82,12 @@ struct DataImportPlan: Sendable {
             return "INSERT INTO \(DataTransferCodec.identifier(tableName, engine: engine)) (\(columns)) FORMAT JSONEachRow"
         }
         let columns = included.map { DataTransferCodec.identifier($0.targetName, engine: engine) }.joined(separator: ", ")
-        let placeholders = included.indices.map { engine == .postgresql ? "$\($0 + 1)" : "?" }.joined(separator: ", ")
-        return "INSERT INTO \(DataTransferCodec.qualifiedTable(schema: schemaName, table: tableName, engine: engine)) (\(columns)) VALUES (\(placeholders))"
+        var values = ""
+        for row in 0..<max(1, rows) {
+            let first = row * included.count
+            values += (row == 0 ? "(" : ", (") + included.indices.map { engine == .postgresql ? "$\(first + $0 + 1)" : "?" }.joined(separator: ", ") + ")"
+        }
+        return "INSERT INTO \(DataTransferCodec.qualifiedTable(schema: schemaName, table: tableName, engine: engine)) (\(columns)) VALUES \(values)"
     }
 }
 

@@ -160,6 +160,10 @@ extension DatabaseService {
         let sessionID = UUID()
         var completed = 0
         var commitAttempted = false
+        // A statement for each record is a round trip to the server for each. Records go several to a
+        // statement instead, within what one statement may bind and a server takes in one packet.
+        let rowLimit = Self.importBatchRows(columns: mappings.count)
+        var batch = ImportBatch(statement: try plan.statement(engine: profile.engine, rows: rowLimit), rowLimit: rowLimit)
         do {
             // Hold the destination's metadata lock until commit, so DDL cannot change its engine or column types after validation.
             _ = try await execute(query: "SELECT 1 FROM " + DataTransferCodec.qualifiedTable(schema: plan.schemaName, table: plan.tableName, engine: profile.engine) + " LIMIT 0",
@@ -180,23 +184,38 @@ extension DatabaseService {
                     throw DataTransferError.nonTransactionalTable
                 }
             }
+            let types = mappings.map { mapping in
+                mapping.valueType == .automatic
+                    ? DataTransferCodec.sqlValueType(for: destination.columns.first(where: { $0.name == mapping.targetName })!.type)
+                    : mapping.valueType
+            }
+            var read = 0
             while let record = try reader.next() {
                 try Task.checkCancellation()
-                let values: [QueryBoundValue] = try mappings.map { mapping in
-                    guard let cell = record.fields[mapping.sourceName] else { throw DataTransferError.missingField(column: mapping.sourceName, row: completed + 1) }
-                    let type = mapping.valueType == .automatic
-                        ? DataTransferCodec.sqlValueType(for: destination.columns.first(where: { $0.name == mapping.targetName })!.type)
-                        : mapping.valueType
-                    return try DataTransferCodec.boundValue(cell, type: type, column: mapping.targetName, row: completed + 1)
+                read += 1
+                var bytes = 0
+                let values: [QueryBoundValue] = try mappings.indices.map { index in
+                    let mapping = mappings[index]
+                    guard let cell = record.fields[mapping.sourceName] else { throw DataTransferError.missingField(column: mapping.sourceName, row: read) }
+                    let value = try DataTransferCodec.boundValue(cell, type: types[index], column: mapping.targetName, row: read)
+                    switch value {
+                    case .string(let text), .decimal(let text): bytes += text.utf8.count
+                    default: bytes += 8
+                    }
+                    return value
                 }
-                let result = try await execute(query: statement, values: values, profile: profile, database: database,
-                    policy: .mutation(expectedAffectedRows: nil), timeoutSeconds: timeout, sessionID: sessionID, manualCommit: true)
-                guard result.affectedRowCount == 1 else {
-                    throw DatabaseServiceError.unexpectedAffectedRowCount(expected: 1, actual: result.affectedRowCount ?? -1)
+                if batch.bytes + bytes > Self.importBatchBytes {
+                    completed += try await insert(&batch, plan: plan, profile: profile, database: database, timeout: timeout, sessionID: sessionID)
+                    progress(.init(phase: .importing, completed: completed, total: plan.source.rowCount))
                 }
-                completed += 1
-                if completed % 25 == 0 { progress(.init(phase: .importing, completed: completed, total: plan.source.rowCount)) }
+                batch.values += values
+                batch.rows += 1; batch.bytes += bytes
+                if batch.rows == rowLimit {
+                    completed += try await insert(&batch, plan: plan, profile: profile, database: database, timeout: timeout, sessionID: sessionID)
+                    progress(.init(phase: .importing, completed: completed, total: plan.source.rowCount))
+                }
             }
+            completed += try await insert(&batch, plan: plan, profile: profile, database: database, timeout: timeout, sessionID: sessionID)
             try Task.checkCancellation()
             progress(.init(phase: .finishing, completed: completed, total: plan.source.rowCount))
             commitAttempted = true
@@ -209,6 +228,42 @@ extension DatabaseService {
             if commitAttempted { throw DataTransferError.commitUncertain }
             throw error
         }
+    }
+
+    /// The records waiting to go to the server in one statement.
+    private struct ImportBatch {
+        /// The statement for a full batch, made once.
+        let statement: String
+        let rowLimit: Int
+        var values: [QueryBoundValue] = []
+        var rows = 0
+        var bytes = 0
+    }
+
+    /// Inserts the waiting records with one statement inside the import's transaction, and empties the
+    /// batch. The server must report exactly as many rows as were sent.
+    private func insert(_ batch: inout ImportBatch, plan: DataImportPlan, profile: ConnectionProfile, database: String?,
+                        timeout: Int, sessionID: UUID) async throws -> Int {
+        let rows = batch.rows
+        guard rows > 0 else { return 0 }
+        let statement = rows == batch.rowLimit ? batch.statement : try plan.statement(engine: profile.engine, rows: rows)
+        let values = batch.values
+        batch.values = []; batch.rows = 0; batch.bytes = 0
+        let result = try await execute(query: statement, values: values, profile: profile, database: database,
+            policy: .mutation(expectedAffectedRows: nil), timeoutSeconds: timeout, sessionID: sessionID, manualCommit: true)
+        guard result.affectedRowCount == rows else {
+            throw DatabaseServiceError.unexpectedAffectedRowCount(expected: rows, actual: result.affectedRowCount ?? -1)
+        }
+        return rows
+    }
+
+    /// The values one import statement may carry: a megabyte, which every server's packet limit allows.
+    static let importBatchBytes = 1_048_576
+
+    /// How many records one import statement carries for a table of this many columns. PostgreSQL and MySQL
+    /// both stop at 65,535 bound parameters; this stays far inside that.
+    nonisolated static func importBatchRows(columns: Int) -> Int {
+        max(1, min(250, 5_000 / max(1, columns)))
     }
 
     private func importMongoData(plan: DataImportPlan, profile: ConnectionProfile, database: String?, timeout: Int,
@@ -247,7 +302,7 @@ extension DatabaseService {
             }
             return DataTransferResult(rowCount: completed, fileURL: nil)
         } catch {
-            throw DataTransferError.mongoPartialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : error.localizedDescription)
+            throw DataTransferError.mongoPartialImport(completed: completed, underlying: error is CancellationError ? L10n.text("Cancelled") : DatabaseErrorFormatter.message(for: error))
         }
     }
 }

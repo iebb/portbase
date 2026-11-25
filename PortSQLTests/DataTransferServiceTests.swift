@@ -51,6 +51,14 @@ final class DataTransferServiceTests: XCTestCase {
         }
         let plan = DataImportPlan(source: source, schemaName: "pub\"lic", tableName: "orders; DROP TABLE x", mappings: [DataImportColumnMapping(sourceName: "unsigned", targetName: "user\"value")])
         XCTAssertEqual(try plan.statement(engine: .postgresql), #"INSERT INTO "pub""lic"."orders; DROP TABLE x" ("user""value") VALUES ($1)"#)
+        let wide = DataImportPlan(source: source, schemaName: "", tableName: "t", mappings: ["unsigned", "precise"].map { DataImportColumnMapping(sourceName: $0, targetName: $0) })
+        XCTAssertEqual(try wide.statement(engine: .postgresql, rows: 3), #"INSERT INTO "t" ("unsigned", "precise") VALUES ($1, $2), ($3, $4), ($5, $6)"#)
+        XCTAssertEqual(try wide.statement(engine: .mysql, rows: 2), "INSERT INTO `t` (`unsigned`, `precise`) VALUES (?, ?), (?, ?)")
+        XCTAssertEqual(try wide.statement(engine: .mariadb), "INSERT INTO `t` (`unsigned`, `precise`) VALUES (?, ?)")
+        XCTAssertEqual(DatabaseService.importBatchRows(columns: 6), 250)
+        XCTAssertEqual(DatabaseService.importBatchRows(columns: 100), 50)
+        XCTAssertEqual(DatabaseService.importBatchRows(columns: 4_096), 1, "A statement never binds more than the servers allow")
+        XCTAssertEqual(DatabaseService.importBatchRows(columns: 0), 250)
     }
 
     func testTransfersRejectWritesAndUnconfirmedImportBeforeConnecting() async throws {
@@ -115,5 +123,85 @@ final class DataTransferServiceTests: XCTestCase {
             _ = try? await DatabaseService.shared.execute(query: drop, profile: profile, policy: .mutation())
             throw error
         }
+    }
+
+    /// A file's rows go to MySQL, MariaDB and PostgreSQL several to a statement. Every value still arrives as
+    /// it was written, and one row the table refuses leaves nothing behind.
+    func testSQLImportSendsRowsInBatchesAndRollsBackWhole() async throws {
+        var exercised = false
+        for engine in [DatabaseEngine.mysql, .mariadb, .postgresql] {
+            let key = engine == .mariadb ? "PORTBASE_TEST_MARIADB_PORT" : engine == .mysql ? "PORTSQL_TEST_MYSQL_PORT" : "PORTSQL_TEST_POSTGRES_PORT"
+            guard let raw = ProcessInfo.processInfo.environment[key], let port = Int(raw) else { continue }
+            exercised = true
+            let profile = ConnectionProfile(name: "Disposable import fixture", engine: engine, host: "127.0.0.1", port: port,
+                username: "test_username", password: "test_password", defaultDatabase: "test_database", transportSecurityMode: .plaintext)
+            let service = DatabaseService.shared
+            let table = "portsql_import_" + UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(12).lowercased()
+            func run(_ sql: String) async throws -> QueryResultTable {
+                try await service.execute(query: sql, profile: profile, database: "test_database", policy: .mutation())
+            }
+            let timestamp = engine == .postgresql ? "TIMESTAMP" : "DATETIME"
+            _ = try await run("CREATE TABLE \(table) (id INTEGER PRIMARY KEY, name VARCHAR(200) NOT NULL, amount DECIMAL(30, 10), seen \(timestamp), active BOOLEAN, note TEXT)")
+            do {
+                // More rows than fit in one statement, and not a whole number of statements.
+                let count = 2_317
+                let writer = try DataExportWriter(format: .csv, progress: { _ in })
+                defer { writer.discard() }
+                writer.setColumns(["id", "name", "amount", "seen", "active", "note"].map { QueryColumn(name: $0, type: "TEXT") })
+                for index in 0..<count {
+                    try writer.append(QueryRow(cells: [
+                        .integer(String(index)), .text(index == 7 ? "O'Brien, \"Bob\"\n日本語 \\ 🦊" : "name \(index)"),
+                        index % 5 == 0 ? .null : .decimal("\(index).0000000001"), .text("2026-01-05 10:20:30"),
+                        .text(index % 2 == 0 ? "1" : "0"), index % 3 == 0 ? .null : .text(index % 3 == 1 ? "" : "NULL"),
+                    ]))
+                }
+                let file = try writer.finish()
+                let source = try DataTransferCodec.inspect(url: XCTUnwrap(file.fileURL), format: .csv, hasHeader: true, nullToken: "NULL")
+                let plan = DataImportPlan(source: source, schemaName: "", tableName: table,
+                    mappings: source.columnNames.map { DataImportColumnMapping(sourceName: $0, targetName: $0) })
+                let started = Date()
+                let imported = try await service.importData(plan: plan, profile: profile, database: "test_database", policy: .mutation())
+                print("IMPORT \(engine) \(count) rows: \(String(format: "%.2f", Date().timeIntervalSince(started))) s")
+                XCTAssertEqual(imported.rowCount, count)
+
+                let totals = try await service.execute(query: "SELECT COUNT(*), COUNT(amount), COUNT(note), SUM(CASE WHEN note = '' THEN 1 ELSE 0 END), SUM(CASE WHEN active THEN 1 ELSE 0 END), MAX(id) FROM \(table)",
+                                                       profile: profile, database: "test_database", policy: .readOnly)
+                XCTAssertEqual(totals.rows.first?.cells.map(\.displayValue), ["2317", "1853", "1544", "772", "1159", "2316"], "\(engine)")
+                let rows = try await service.execute(query: "SELECT name, amount, seen, note FROM \(table) WHERE id IN (7, 2314) ORDER BY id",
+                                                     profile: profile, database: "test_database", policy: .readOnly)
+                XCTAssertEqual(rows.rows.first?.cells[0].displayValue, "O'Brien, \"Bob\"\n日本語 \\ 🦊", "\(engine)")
+                XCTAssertEqual(rows.rows.first?.cells[1].displayValue, "7.0000000001", "\(engine)")
+                XCTAssertEqual(rows.rows.first?.cells[2].displayValue.prefix(19), "2026-01-05 10:20:30", "\(engine)")
+                XCTAssertEqual(rows.rows.last?.cells[0].displayValue, "name 2314", "\(engine)")
+                XCTAssertEqual(rows.rows.last?.cells[3], .text(""), "\(engine): empty text is not NULL")
+
+                // The same file again: every id is taken, and the first statement's refusal undoes the import.
+                do {
+                    _ = try await service.importData(plan: plan, profile: profile, database: "test_database", policy: .mutation())
+                    XCTFail("\(engine): a duplicate key was accepted")
+                } catch {}
+                // A file whose last row alone is refused leaves none of the rows before it.
+                _ = try await run("DELETE FROM \(table) WHERE id < 2316")
+                do {
+                    _ = try await service.importData(plan: plan, profile: profile, database: "test_database", policy: .mutation())
+                    XCTFail("\(engine): a duplicate key was accepted")
+                } catch {
+                    XCTAssertTrue(DatabaseErrorFormatter.message(for: error).contains("2316"), "\(engine): the server's own message names the row. \(DatabaseErrorFormatter.message(for: error))")
+                    // The reason every screen describes a failure through the formatter: PostgreSQL's driver keeps
+                    // what its server said out of the error's own description.
+                    if engine == .postgresql {
+                        XCTAssertFalse(error.localizedDescription.contains("duplicate key"), error.localizedDescription)
+                        XCTAssertTrue(DatabaseErrorFormatter.message(for: error).contains("duplicate key"))
+                    }
+                }
+                let left = try await service.execute(query: "SELECT COUNT(*) FROM \(table)", profile: profile, database: "test_database", policy: .readOnly)
+                XCTAssertEqual(left.rows.first?.cells.first?.displayValue, "1", "\(engine)")
+                _ = try await run("DROP TABLE \(table)")
+            } catch {
+                _ = try? await run("DROP TABLE \(table)")
+                throw error
+            }
+        }
+        if !exercised { throw XCTSkip("Local relational fixtures are not configured") }
     }
 }
