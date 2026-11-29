@@ -183,6 +183,11 @@ enum HTTPDatabaseTransport {
             }
             try await channel.writeAndFlush(HTTPClientRequestPart.end(nil)).get()
             let response = try await handler.promise.futureResult.get()
+            if response.status == 401 {
+                ConnectionDiagnostics.current?.mark(.databaseLogin)
+            } else {
+                ConnectionDiagnostics.current?.mark(.databaseCheck)
+            }
             guard (200..<300).contains(response.status) else { throw HTTPDatabaseError.status(response.status) }
             return response
         }

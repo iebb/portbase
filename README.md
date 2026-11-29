@@ -63,6 +63,12 @@ keys. Passwords, SSH keys and passphrases, and private CA material stay in the
 device Keychain. Saved connection JSON and iCloud payloads redact those secrets.
 Local SQLite files stay on the device.
 
+Use **Manage SSH Bastions** in the Servers menu to share one SSH login across
+connections. Select it under **SSH Tunnel** in each connection editor. **Open SSH
+Terminal** opens an interactive shell on that SSH host. **Test Connection**
+identifies the stage that failed, from SSH sign-in and forwarding to database TLS
+and login.
+
 Read-only execution policies protect browsing, charts, and Explain. Writes use
 engine-aware checks and confirmation; relational row edits require an identified
 source row. Queries default to a 30-second timeout, and materialized results are
@@ -72,6 +78,8 @@ limited to 10,000 rows with explicit truncation.
 
 Use macOS with Xcode 27 or newer and Swift 6 support. The iOS app targets iOS 18
 and later; the native Mac app targets macOS 15 and later. Mac Catalyst is not used.
+Install Xcode's Metal Toolchain with `xcodebuild -downloadComponent MetalToolchain`
+if `xcrun metal --version` fails. SwiftTerm uses it to compile its shaders.
 
 ```sh
 git clone https://github.com/iebb/portbase.git

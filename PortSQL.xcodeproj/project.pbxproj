@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5D9AC29BC36ACF4C9F90907C /* SSHBastionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */; };
+		9DCBCC6933CA79DBDCB22131 /* SSHBastionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */; };
+		A40B48EA93A151557A52DBFA /* SSHBastionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9941F841860D704936CAC397 /* SSHBastionsView.swift */; };
+		638DA3B263832E177B1CCFBE /* SSHBastionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9941F841860D704936CAC397 /* SSHBastionsView.swift */; };
+		C841DD32AD3BC8C5B94FB552 /* SSHTerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */; };
+		4397F80C049C5E65AB94B777 /* SSHTerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */; };
+		DB7F77ABF8D7648D09A5E02A /* SSHTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */; };
+		E25494B4C4DAFDE04DCE3460 /* SSHTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */; };
+		B295109FC5314FC19C304F3A /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 1DAA678A6528187455A1E29E /* SwiftTerm */; };
+		5691C2FD2E464B0CBDA1E401 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 07A65F833B31091C7479B2BC /* SwiftTerm */; };
 		012EA901086AC0EFE96D4024 /* SQLiteConnectionSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46D099F14C26E51D6333F2A1 /* SQLiteConnectionSection.swift */; };
 		03FF66A6F61099E2F4AC4CD4 /* NIOSSH in Frameworks */ = {isa = PBXBuildFile; productRef = EC20DA529BBFE3D45746EAB1 /* NIOSSH */; };
 		053D698A8552BAF485C033C1 /* HighlightedQueryEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49C6A90DA60F82A414F65997 /* HighlightedQueryEditor.swift */; };
@@ -500,6 +510,10 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHBastionStore.swift; sourceTree = "<group>"; };
+		9941F841860D704936CAC397 /* SSHBastionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHBastionsView.swift; sourceTree = "<group>"; };
+		EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHTerminalSession.swift; sourceTree = "<group>"; };
+		9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHTerminalView.swift; sourceTree = "<group>"; };
 		04DF60A3CC28A1715A9CEB85 /* PlatformSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSupport.swift; sourceTree = "<group>"; };
 		06884A4A0D4CF08C5F732F1B /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
 		055C39745E499D17F121A1CA /* SQLCompletionStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLCompletionStyle.swift; sourceTree = "<group>"; };
@@ -791,6 +805,7 @@
 				6E0865CB7921E94F885DC695 /* MySQLNIO in Frameworks */,
 				3B1E6D70358235E6CB447D26 /* PostgresNIO in Frameworks */,
 				A8144A2C6C612869C1FB8BF5 /* NIOSSH in Frameworks */,
+				B295109FC5314FC19C304F3A /* SwiftTerm in Frameworks */,
 				7EB6E689F43369ED2A45D59F /* Crypto in Frameworks */,
 				42EAAE0D5069CE2560FF2682 /* NIOHTTP1 in Frameworks */,
 				70A2074855691CB484173C92 /* libsqlite3.tbd in Frameworks */,
@@ -807,6 +822,7 @@
 				C1BA6039F0763AA690AC652E /* MySQLNIO in Frameworks */,
 				C4EC0D8244FAF1E7CA2429F2 /* PostgresNIO in Frameworks */,
 				03FF66A6F61099E2F4AC4CD4 /* NIOSSH in Frameworks */,
+				5691C2FD2E464B0CBDA1E401 /* SwiftTerm in Frameworks */,
 				3F4F270C8A071A7A0E2CD732 /* Crypto in Frameworks */,
 				8711D518313BB446FC280F8B /* NIOHTTP1 in Frameworks */,
 				B7F7C457C77714C92C455934 /* libsqlite3.tbd in Frameworks */,
@@ -935,6 +951,8 @@
 				15979FFA523E648633EDE3E4 /* SQLSyntaxHighlighter.swift */,
 				D51D052A6EDBBBEC17FF22ED /* SQLTemplateService.swift */,
 				F7815F00324F38C695376075 /* SSHTunnelService.swift */,
+				86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */,
+				EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */,
 				0C089743D251DA045230473A /* BlowfishConstants.swift */,
 				5451D495ABC0362FE34F1369 /* BcryptPBKDF.swift */,
 				48E9EBC4EBFC2611D429BDAF /* VisualizationService.swift */,
@@ -1135,6 +1153,8 @@
 				6216F24FAB0AEF3E8BA687EF /* WorkspaceChrome.swift */,
 				BAB4B90B9E2012A5B3E9A05E /* DataEditorSheet.swift */,
 				0F6BC863971FF6A60E205187 /* BookmarkEditorView.swift */,
+				9941F841860D704936CAC397 /* SSHBastionsView.swift */,
+				9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */,
 				BE030789639C0794B0357C03 /* ResultsCard.swift */,
 				3B7A6E37F4A52691A449E8B5 /* QueryEditorCard.swift */,
 				CA673F1C8FB7ADB6B7FA6BB4 /* SchemaBrowserView.swift */,
@@ -1216,6 +1236,7 @@
 				18736417DDF51B6ABD0DAF72 /* MySQLNIO */,
 				56B3EF1577F803D848C96A88 /* PostgresNIO */,
 				EC20DA529BBFE3D45746EAB1 /* NIOSSH */,
+				07A65F833B31091C7479B2BC /* SwiftTerm */,
 				2C1A17A86B43B1FD8FFDAA13 /* Crypto */,
 				03FADCDDCCAE0BDA655ECA72 /* NIOHTTP1 */,
 			);
@@ -1265,6 +1286,7 @@
 				4821E2CABB861D5D16C0DF51 /* MySQLNIO */,
 				B78B3814380B85F792DC1671 /* PostgresNIO */,
 				646D2FB7B63750307A701D54 /* NIOSSH */,
+				1DAA678A6528187455A1E29E /* SwiftTerm */,
 				A387DEB054010AD35A0F081C /* Crypto */,
 				2FC67EFC011579A8EA155022 /* NIOHTTP1 */,
 			);
@@ -1312,6 +1334,7 @@
 				0DDEC4378CF9D99C329BD6DF /* XCRemoteSwiftPackageReference "DNSClient" */,
 				5AB1B4ACCF325CEA7C68709C /* XCRemoteSwiftPackageReference "MongoKitten" */,
 				746DA78CEA8A31ABEC658786 /* XCRemoteSwiftPackageReference "swift-nio-ssh" */,
+				9E496297BC440ED717119F38 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				08839C3D28F022DFDAD57CC3 /* XCRemoteSwiftPackageReference "postgres-nio" */,
 				C498861DDC22BB93CE9E465E /* XCRemoteSwiftPackageReference "swift-bson" */,
 				E1F1D70D5C13503F06D34FD7 /* XCRemoteSwiftPackageReference "swift-crypto" */,
@@ -1513,6 +1536,10 @@
 				30B61D50612564F87A2458CF /* SQLiteSchemaService.swift in Sources */,
 				4C93ACFF28EE282EFF604F5D /* SQLiteStatementService.swift in Sources */,
 				72E8F1031F1CE65D20232A94 /* SSHTunnelService.swift in Sources */,
+				9DCBCC6933CA79DBDCB22131 /* SSHBastionStore.swift in Sources */,
+				638DA3B263832E177B1CCFBE /* SSHBastionsView.swift in Sources */,
+				4397F80C049C5E65AB94B777 /* SSHTerminalSession.swift in Sources */,
+				E25494B4C4DAFDE04DCE3460 /* SSHTerminalView.swift in Sources */,
 				062F334EA4215AD3FB3A31F1 /* BlowfishConstants.swift in Sources */,
 				91AC4848D37E5B366105F39F /* BcryptPBKDF.swift in Sources */,
 				F455B079CFF7001426061604 /* SchemaBrowserView.swift in Sources */,
@@ -1782,6 +1809,10 @@
 				262E5E13E651B443C38AC79F /* SQLiteSchemaService.swift in Sources */,
 				D624D05933ACE8CD6EE783E9 /* SQLiteStatementService.swift in Sources */,
 				0E4CEB096CE0332F952E2B13 /* SSHTunnelService.swift in Sources */,
+				5D9AC29BC36ACF4C9F90907C /* SSHBastionStore.swift in Sources */,
+				A40B48EA93A151557A52DBFA /* SSHBastionsView.swift in Sources */,
+				C841DD32AD3BC8C5B94FB552 /* SSHTerminalSession.swift in Sources */,
+				DB7F77ABF8D7648D09A5E02A /* SSHTerminalView.swift in Sources */,
 				DAC16B83127C9457F01BF4BD /* BlowfishConstants.swift in Sources */,
 				A0D2E45FD138770E1796EA09 /* BcryptPBKDF.swift in Sources */,
 				C7B8DB0106904CD5CD71F6CD /* SchemaBrowserView.swift in Sources */,
@@ -1937,7 +1968,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
 				PRODUCT_NAME = Portbase;
@@ -2043,7 +2074,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;
@@ -2096,7 +2127,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
@@ -2131,7 +2162,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;
@@ -2183,7 +2214,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
@@ -2253,7 +2284,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;
@@ -2442,6 +2473,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		9E496297BC440ED717119F38 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.18.0;
+			};
+		};
 		08839C3D28F022DFDAD57CC3 /* XCRemoteSwiftPackageReference "postgres-nio" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/vapor/postgres-nio.git";
@@ -2501,6 +2540,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		07A65F833B31091C7479B2BC /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9E496297BC440ED717119F38 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+		1DAA678A6528187455A1E29E /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 9E496297BC440ED717119F38 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
 		03FADCDDCCAE0BDA655ECA72 /* NIOHTTP1 */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8C208B6A1BB89B5012A77DE3 /* XCRemoteSwiftPackageReference "swift-nio" */;

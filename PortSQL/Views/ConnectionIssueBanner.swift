@@ -3,6 +3,7 @@ import SwiftUI
 /// Explains a connection failure in plain language, with bounded raw details and next steps.
 struct ConnectionIssueBanner: View {
     let issue: ConnectionIssue
+    let stage: String?
     var onEdit: (() -> Void)?
     var onReconnect: (() -> Void)?
     /// Opens the server's CA for review; shown for untrusted certificates.
@@ -11,9 +12,10 @@ struct ConnectionIssueBanner: View {
     var compact = false
     @State private var showsDetails = false
 
-    init(message: String, compact: Bool = false, onEdit: (() -> Void)? = nil, onReconnect: (() -> Void)? = nil,
+    init(message: String, compact: Bool = false, stage: String? = nil, onEdit: (() -> Void)? = nil, onReconnect: (() -> Void)? = nil,
          onReviewCertificate: (() -> Void)? = nil) {
         issue = ConnectionIssue.classify(message)
+        self.stage = stage
         self.compact = compact
         self.onEdit = onEdit
         self.onReconnect = onReconnect
@@ -21,6 +23,7 @@ struct ConnectionIssueBanner: View {
     }
 
     private var tint: Color { issue.isSecurityIssue ? .orange : .red }
+    private var title: String { stage.map { "\($0) · \(issue.title)" } ?? issue.title }
 
     var body: some View {
         if compact { compactBody } else { fullBody }
@@ -31,7 +34,7 @@ struct ConnectionIssueBanner: View {
             Image(systemName: issue.isSecurityIssue ? "lock.trianglebadge.exclamationmark.fill" : "exclamationmark.triangle.fill")
                 .foregroundStyle(tint)
                 .accessibilityHidden(true)
-            Text(issue.title).font(.rowDetail.weight(.semibold)).lineLimit(1).layoutPriority(1)
+            Text(title).font(.rowDetail.weight(.semibold)).lineLimit(1).layoutPriority(1)
             Text(issue.guidance).font(.captionText).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: Spacing.s)
             Button("Show Details") { showsDetails = true }
@@ -60,7 +63,7 @@ struct ConnectionIssueBanner: View {
                     .foregroundStyle(tint)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(issue.title)
+                    Text(title)
                         .font(.rowTitle)
                         .foregroundStyle(PortSQLPalette.ink)
                     Text(issue.guidance)

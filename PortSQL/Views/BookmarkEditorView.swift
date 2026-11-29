@@ -120,6 +120,7 @@ struct BookmarkEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var workspace: WorkspaceViewModel
     @EnvironmentObject private var bookmarks: BookmarkStore
+    @ObservedObject private var bastions = SSHBastionStore.shared
     @State var profile: ConnectionProfile
     @State private var isShowingIconPicker = false
     @State private var isImportingPrivateCA = false
@@ -127,8 +128,11 @@ struct BookmarkEditorView: View {
     @State private var saveError: String?
     /// Set when a connection string import changes the engine, so its imported port is kept.
     @State private var keepsImportedEndpoint = false
+    @State private var managesBastions = false
     @State private var testTask: Task<Void, Never>?
-    @State private var testResult: Result<ConnectionTester.Success, Error>?
+    @State private var testResult: Result<ConnectionTester.Success, ConnectionDiagnostics.Failure>?
+    @State private var testID: UUID?
+    @State private var testedProfile: ConnectionProfile?
     @State private var certificateTrustRequest: CertificateTrustRequest?
     @State private var certificateReviewError: String?
     /// Fingerprints already declined in this editor, so a repeated test doesn't ask again.
@@ -139,10 +143,15 @@ struct BookmarkEditorView: View {
         return Array(Set([UTType.x509Certificate, .plainText] + filenameTypes))
     }()
 
+    private var selectedBastion: SSHBastion? {
+        profile.sshBastionID.flatMap { bastions.bastion(with: $0) }
+    }
+
     private var canSave: Bool {
         if profile.engine.isLocal { return profile.sqliteFileName != nil }
         if profile.engine == .redis, !profile.trimmedDefaultDatabase.isEmpty,
            Int32(profile.trimmedDefaultDatabase).map({ $0 >= 0 }) != true { return false }
+        if profile.usesSSHTunnel, profile.sshBastionID == nil, !(1...65_535).contains(profile.sshPort) { return false }
         return (1...65_535).contains(profile.port) && MongoConnectionURI.isValidProfile(profile) && TransportSecurityEditorState.canSave(
             host: profile.host,
             mode: profile.transportSecurityMode,
@@ -273,34 +282,23 @@ struct BookmarkEditorView: View {
                     Toggle("Connect through SSH", isOn: $profile.usesSSHTunnel)
 
                     if profile.usesSSHTunnel {
-                        LabeledTextField("SSH Host", text: $profile.sshHost, prompt: "bastion.example.com")
-                            .portbaseTextCapitalization(.never)
-                            .autocorrectionDisabled()
-                        LabeledTextField("SSH Port", text: Binding(
-                            get: { String(profile.sshPort) },
-                            set: { input in
-                                let digits = input.filter(\.isNumber)
-                                profile.sshPort = Int(digits) ?? 22
+                        if !bastions.bastions.isEmpty || profile.sshBastionID != nil {
+                            Picker("SSH Bastion", selection: $profile.sshBastionID) {
+                                Text("This Connection").tag(Optional<UUID>.none)
+                                ForEach(bastions.bastions) { bastion in
+                                    Text(bastion.name).tag(Optional(bastion.id))
+                                }
+                                if let id = profile.sshBastionID, bastions.bastion(with: id) == nil {
+                                    Text("Unavailable Bastion").tag(Optional(id))
+                                }
                             }
-                        ))
-                        .portbaseKeyboardType(.numberPad)
-                        LabeledTextField("SSH Username", text: $profile.sshUsername)
-                            .portbaseTextCapitalization(.never)
-                            .autocorrectionDisabled()
-                        LabeledTextField("SSH Password", text: $profile.sshPassword, isSecure: true)
-                        LabeledTextArea(title: "Private Key", text: $profile.sshPrivateKey)
-                            .font(.codeCaption)
-                            .portbaseTextCapitalization(.never)
-                            .autocorrectionDisabled()
-                        // Only an encrypted key needs one, and only then is it shown.
-                        if profile.sshPrivateKey.contains("BEGIN OPENSSH PRIVATE KEY"),
-                           SSHTunnelPrivateKeyParser.isEncrypted(profile.sshPrivateKey) || !profile.sshPassphrase.isEmpty {
-                            LabeledTextField("Key Passphrase", text: $profile.sshPassphrase, isSecure: true)
                         }
-                        SSHHostKeyTrustRows(host: profile.sshHost, port: profile.sshPort)
-                        Text(ConnectionSecretLocation.sshNote)
-                            .font(.captionText)
-                            .foregroundStyle(.secondary)
+                        if profile.sshBastionID == nil {
+                            SSHLoginFields(profile: $profile)
+                        } else if let bastion = selectedBastion {
+                            SSHHostKeyTrustRows(host: bastion.host, port: bastion.port)
+                        }
+                        Button("Manage SSH Bastions…", systemImage: "server.rack") { managesBastions = true }
                     }
                 }
 
@@ -352,8 +350,8 @@ struct BookmarkEditorView: View {
                             .foregroundStyle(.green)
                     case .failure(let error):
                         let message = DatabaseErrorFormatter.message(for: error)
-                        ConnectionIssueBanner(message: message,
-                                              onReviewCertificate: WorkspaceViewModel.offersCertificateTrust(for: message, profile: profile)
+                        ConnectionIssueBanner(message: message, stage: error.stage.title,
+                                              onReviewCertificate: error.stage == .databaseTLS && WorkspaceViewModel.offersCertificateTrust(for: message, profile: profile)
                                                 ? { reviewServerCertificate(automatic: false) } : nil)
                             .listRowInsets(EdgeInsets(top: Spacing.s, leading: Spacing.s, bottom: Spacing.s, trailing: Spacing.s))
                         if let certificateReviewError {
@@ -365,7 +363,10 @@ struct BookmarkEditorView: View {
                         EmptyView()
                     }
                 }
-                .onChange(of: profile) { _, _ in testResult = nil }
+                .onChange(of: profile) { _, updated in
+                    if testedProfile != updated { invalidateConnectionTest() }
+                }
+                .onChange(of: selectedBastion) { _, _ in invalidateConnectionTest() }
 
                 if let saveError { Section { Text(saveError).foregroundStyle(.red).textSelection(.enabled) } }
                 Section("Notes") {
@@ -388,6 +389,9 @@ struct BookmarkEditorView: View {
         .sheet(isPresented: $isShowingIconPicker) {
             BookmarkIconPicker(profile: $profile)
         }
+        .sheet(isPresented: $managesBastions) {
+            SSHBastionsView()
+        }
         .sheet(item: $certificateTrustRequest) { request in
             CertificateTrustSheet(request: request, onTrust: {
                 // The CA joins the unsaved form; saving stores it in the Keychain.
@@ -404,7 +408,7 @@ struct BookmarkEditorView: View {
 #endif
             .interactiveDismissDisabled()
         }
-        .onDisappear { testTask?.cancel() }
+        .onDisappear { invalidateConnectionTest() }
         .fileImporter(
             isPresented: $isImportingPrivateCA,
             allowedContentTypes: Self.certificateContentTypes,
@@ -433,32 +437,48 @@ struct BookmarkEditorView: View {
     }
 
     private func runConnectionTest() {
-        testTask?.cancel()
-        testResult = nil
+        invalidateConnectionTest()
+        let id = UUID()
+        testID = id
         let candidate = profile
+        testedProfile = candidate
         testTask = Task {
             do {
                 let success = try await ConnectionTester.test(candidate)
-                if !Task.isCancelled { testResult = .success(success) }
-            } catch {
-                if !Task.isCancelled {
-                    testResult = .failure(error)
-                    // A first connection to a server with its own CA asks to trust it.
-                    if WorkspaceViewModel.offersCertificateTrust(for: DatabaseErrorFormatter.message(for: error), profile: candidate) {
+                if testID == id, !Task.isCancelled { testResult = .success(success) }
+            } catch let failure as ConnectionDiagnostics.Failure {
+                if testID == id, !Task.isCancelled {
+                    testResult = .failure(failure)
+                    if failure.stage == .databaseTLS,
+                       WorkspaceViewModel.offersCertificateTrust(for: DatabaseErrorFormatter.message(for: failure), profile: candidate) {
                         reviewServerCertificate(automatic: true)
                     }
                 }
+            } catch {}
+            if testID == id {
+                testTask = nil
+                testID = nil
             }
-            testTask = nil
         }
+    }
+
+    private func invalidateConnectionTest() {
+        testID = nil
+        testedProfile = nil
+        testTask?.cancel()
+        testTask = nil
+        testResult = nil
+        certificateReviewError = nil
     }
 
     private func reviewServerCertificate(automatic: Bool) {
         certificateReviewError = nil
         let candidate = profile
+        let bastion = selectedBastion
         Task {
             do {
                 let authority = try await ServerCertificateProbe.authority(for: candidate)
+                guard profile == candidate, selectedBastion == bastion else { return }
                 if automatic, declinedFingerprints.contains(authority.sha256Fingerprint) { return }
                 guard let request = CertificateTrustRequest(profile: candidate, authority: authority) else {
                     if !automatic { certificateReviewError = L10n.text("This connection already trusts the server’s certificate authority, so the connection failed for another reason. Check the connection details.") }
@@ -466,6 +486,7 @@ struct BookmarkEditorView: View {
                 }
                 certificateTrustRequest = request
             } catch {
+                guard profile == candidate, selectedBastion == bastion else { return }
                 certificateReviewError = DatabaseErrorFormatter.message(for: error)
             }
         }

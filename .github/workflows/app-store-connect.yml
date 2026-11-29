@@ -61,6 +61,9 @@ jobs:
           xcodebuild -version
           sh scripts/validate-release-inputs.sh
 
+      - name: Ensure SwiftTerm's Metal compiler is available
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
       - name: Prepare App Store Connect credentials
         env:
           ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}

@@ -13,6 +13,8 @@ struct SSHTunnelEndpoint: Sendable {
 
 enum SSHTunnelError: LocalizedError {
     case missingSSHHost
+    case invalidSSHPort
+    case missingBastion
     case missingSSHUsername
     case missingSSHCredential
     case missingOriginatorAddress
@@ -33,6 +35,8 @@ enum SSHTunnelError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingSSHHost: L10n.text("Enter an SSH host before connecting through a tunnel.")
+        case .invalidSSHPort: L10n.text("Enter an SSH port from 1 to 65535.")
+        case .missingBastion: L10n.text("The saved SSH bastion is unavailable. Choose a bastion in the connection editor.")
         case .missingSSHUsername: L10n.text("Enter an SSH username before connecting through a tunnel.")
         case .missingSSHCredential: L10n.text("Enter an SSH password or private key before connecting through a tunnel.")
         case .missingOriginatorAddress: L10n.text("The local tunnel connection did not provide an originator address.")
@@ -85,7 +89,12 @@ actor SSHTunnelService {
             return SSHTunnelEndpoint(host: profile.host, port: profile.port, serverHostname: profile.host)
         }
 
-        let key = try TunnelKey(profile: profile)
+        let currentGeneration = profileGenerations[profile.id]
+        ConnectionDiagnostics.current?.mark(.sshConnection)
+        let login = profile.sshBastionID == nil ? SSHLogin(profile) : try await SSHBastionStore.shared.login(for: profile)
+        try Task.checkCancellation()
+        try login.validate()
+        let key = TunnelKey(profile: profile, login: login)
         if let tunnel = tunnels[key], tunnel.isActive {
             return tunnel.endpoint
         }
@@ -93,6 +102,7 @@ actor SSHTunnelService {
             let tunnel = try await opening.task.value
             return try await adopt(tunnel, for: key, opening: opening)
         }
+        guard profileGenerations[key.profileID] == currentGeneration else { throw CancellationError() }
 
         let generation = (profileGenerations[key.profileID] ?? 0) + 1
         profileGenerations[key.profileID] = generation
@@ -108,7 +118,7 @@ actor SSHTunnelService {
         }
 
         let openingID = UUID()
-        let task = Task { try await self.openTunnel(for: profile, key: key, eventLoopGroup: eventLoopGroup) }
+        let task = Task { try await self.openTunnel(login: login, key: key, eventLoopGroup: eventLoopGroup) }
         let opening = TunnelOpening(id: openingID, generation: generation, task: task)
         openings[key] = opening
         do {
@@ -151,6 +161,17 @@ actor SSHTunnelService {
         }
     }
 
+    func closeDiagnosticTunnel(profileID: UUID) async {
+        await close(profileID: profileID)
+        profileGenerations.removeValue(forKey: profileID)
+    }
+
+    func close(bastionID: UUID) async {
+        let profileIDs = Set((Array(tunnels.keys) + Array(openings.keys))
+            .filter { $0.bastionID == bastionID }.map(\.profileID))
+        for id in profileIDs { await close(profileID: id) }
+    }
+
     func closeAll() async {
         let profileIDs = Set(tunnels.keys.map(\.profileID) + openings.keys.map(\.profileID))
         for profileID in profileIDs { profileGenerations[profileID, default: 0] += 1 }
@@ -163,23 +184,25 @@ actor SSHTunnelService {
         }
     }
 
-    private func openTunnel(
-        for profile: ConnectionProfile,
-        key: TunnelKey,
+    nonisolated func authenticate(
+        _ login: SSHLogin,
         eventLoopGroup: EventLoopGroup
-    ) async throws -> Tunnel {
+    ) async throws -> Channel {
+        try login.validate()
+        ConnectionDiagnostics.current?.mark(.sshAuthentication)
         let authDelegate = try SSHTunnelAuthDelegate(
-            username: key.sshUsername,
-            password: profile.sshPassword,
-            privateKey: profile.sshPrivateKey,
-            passphrase: profile.sshPassphrase
+            username: login.username,
+            password: login.password,
+            privateKey: login.privateKey,
+            passphrase: login.passphrase
         )
         let serverAuthDelegate = SSHTunnelKnownHostKeyDelegate(
-            host: key.knownHostStoreKey,
+            host: SSHTunnelSyncingHostKeyStore.storeKey(host: login.host, port: login.port),
             store: hostKeyStore
         )
         let authReady = NIOLockedValueBox<EventLoopPromise<Void>?>(nil)
         let authCompleted = NIOLockedValueBox(false)
+        ConnectionDiagnostics.current?.mark(.sshConnection)
         let sshChannel = try await ClientBootstrap(group: eventLoopGroup)
             .connectTimeout(.seconds(10))
             .probingIdleConnections()
@@ -202,11 +225,12 @@ actor SSHTunnelService {
                     try channel.pipeline.syncOperations.addHandler(SSHTunnelErrorHandler())
                 }
             }
-            .connect(host: key.sshHost, port: key.sshPort)
+            .connect(host: login.host, port: login.port)
             .get()
 
         do {
             try Task.checkCancellation()
+            ConnectionDiagnostics.current?.mark(.sshAuthentication)
             guard let authPromise = authReady.withLockedValue({ $0 }) else {
                 throw SSHTunnelError.sshConnectionClosed
             }
@@ -218,29 +242,45 @@ actor SSHTunnelService {
                 }
                 if shouldFail {
                     authPromise.fail(SSHTunnelError.authenticationTimedOut)
+                    sshChannel.close(promise: nil)
                 }
-                sshChannel.close(promise: nil)
             }
             defer { authTimeout.cancel() }
-            try await authPromise.futureResult.get()
+            try await withTaskCancellationHandler {
+                try await authPromise.futureResult.get()
+            } onCancel: {
+                sshChannel.close(promise: nil)
+            }
             try Task.checkCancellation()
-            serverAuthDelegate.commitPendingFingerprint()
+            try serverAuthDelegate.commitPendingFingerprint()
+            return sshChannel
         } catch {
             try? await sshChannel.close().get()
             throw error
         }
+    }
 
-        let sshHandler = try await sshChannel.pipeline.handler(type: NIOSSHHandler.self).get()
+    private func openTunnel(login: SSHLogin, key: TunnelKey, eventLoopGroup: EventLoopGroup) async throws -> Tunnel {
+        let sshChannel = try await authenticate(login, eventLoopGroup: eventLoopGroup)
+        let diagnostics = ConnectionDiagnostics.current
+        diagnostics?.mark(.sshForwarding)
         let targetHost = key.databaseHost
         let targetPort = key.databasePort
 
         let serverChannel: Channel
         do {
-            serverChannel = try await ServerBootstrap(group: eventLoopGroup.next(), childGroup: eventLoopGroup)
+            serverChannel = try await ServerBootstrap(group: sshChannel.eventLoop)
                 .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
                 .childChannelInitializer { inboundChannel in
                     guard let originatorAddress = inboundChannel.remoteAddress else {
                         return inboundChannel.eventLoop.makeFailedFuture(SSHTunnelError.missingOriginatorAddress)
+                    }
+                    let sshHandler: NIOSSHHandler
+                    do {
+                        sshHandler = try sshChannel.pipeline.syncOperations.handler(type: NIOSSHHandler.self)
+                    } catch {
+                        diagnostics?.forwardFailed(error)
+                        return inboundChannel.eventLoop.makeFailedFuture(error)
                     }
 
                     let promise = inboundChannel.eventLoop.makePromise(of: Channel.self)
@@ -263,7 +303,12 @@ actor SSHTunnelService {
                         }
                     }
 
-                    return promise.futureResult.map { _ in }
+                    return promise.futureResult.map { _ in
+                        diagnostics?.forwardOpened()
+                    }.flatMapErrorThrowing { error in
+                        diagnostics?.forwardFailed(error)
+                        throw error
+                    }
                 }
                 .bind(host: "127.0.0.1", port: 0)
                 .get()
@@ -294,34 +339,30 @@ private struct TunnelOpening: @unchecked Sendable {
 
 private struct TunnelKey: Hashable {
     let profileID: UUID
+    let bastionID: UUID?
     let engine: DatabaseEngine
     let databaseHost: String
     let databasePort: Int
     let sshHost: String
     let sshPort: Int
     let sshUsername: String
+    let credentialDigest: SHA256Digest
 
-    init(profile: ConnectionProfile) throws {
-        let sshHost = profile.sshHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sshUsername = profile.sshUsername.trimmingCharacters(in: .whitespacesAndNewlines)
-        let sshPassword = profile.sshPassword
-        let sshPrivateKey = profile.sshPrivateKey.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !sshHost.isEmpty else { throw SSHTunnelError.missingSSHHost }
-        guard !sshUsername.isEmpty else { throw SSHTunnelError.missingSSHUsername }
-        guard !sshPassword.isEmpty || !sshPrivateKey.isEmpty else { throw SSHTunnelError.missingSSHCredential }
-
+    init(profile: ConnectionProfile, login: SSHLogin) {
         self.profileID = profile.id
+        self.bastionID = profile.sshBastionID
         self.engine = profile.engine
         self.databaseHost = profile.host
         self.databasePort = profile.port
-        self.sshHost = sshHost
-        self.sshPort = max(1, profile.sshPort)
-        self.sshUsername = sshUsername
-    }
-
-    var knownHostStoreKey: String {
-        SSHTunnelSyncingHostKeyStore.storeKey(host: sshHost, port: sshPort)
+        self.sshHost = login.host
+        self.sshPort = login.port
+        self.sshUsername = login.username
+        var digest = SHA256()
+        for value in [login.password, login.privateKey, login.passphrase] {
+            digest.update(data: Data("\(value.utf8.count):".utf8))
+            digest.update(data: Data(value.utf8))
+        }
+        self.credentialDigest = digest.finalize()
     }
 }
 
@@ -347,6 +388,7 @@ private final class Tunnel: @unchecked Sendable {
 }
 
 private final class SSHTunnelKnownHostKeyDelegate: NIOSSHClientServerAuthenticationDelegate, Sendable {
+    private static let pinLock = NIOLockedValueBox(())
     private let host: String
     private let store: SSHTunnelHostKeyStore
     private let pendingFingerprint = NIOLockedValueBox<String?>(nil)
@@ -375,12 +417,20 @@ private final class SSHTunnelKnownHostKeyDelegate: NIOSSHClientServerAuthenticat
         validationCompletePromise.succeed(())
     }
 
-    func commitPendingFingerprint() {
+    func commitPendingFingerprint() throws {
         guard let fingerprint = pendingFingerprint.withLockedValue({ value -> String? in
             defer { value = nil }
             return value
         }) else { return }
-        store.setFingerprint(fingerprint, for: host)
+        try Self.pinLock.withLockedValue { _ in
+            if let expected = store.fingerprint(for: host) {
+                guard expected == fingerprint else {
+                    throw SSHTunnelError.hostKeyChanged(host: host, expected: expected, actual: fingerprint)
+                }
+                return
+            }
+            store.setFingerprint(fingerprint, for: host)
+        }
     }
 }
 
@@ -673,7 +723,7 @@ private struct SSHBinaryReader {
     }
 }
 
-private final class SSHTunnelAuthReadyHandler: ChannelInboundHandler, RemovableChannelHandler {
+private final class SSHTunnelAuthReadyHandler: ChannelInboundHandler, RemovableChannelHandler, Sendable {
     typealias InboundIn = Any
 
     private let promise: EventLoopPromise<Void>

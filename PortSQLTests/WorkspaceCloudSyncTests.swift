@@ -66,6 +66,44 @@ final class WorkspaceCloudSyncTests: XCTestCase {
         XCTAssertTrue(encoded.contains("<keychain>"))
     }
 
+    @MainActor func testBastionSharesKeychainCredentialsAndFailsClosedAfterDeletion() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cloud = MemoryCloud()
+        let store = SSHBastionStore(directory: directory, cloud: cloud)
+        let original = store.draft()
+        defer { KeychainService.deleteAllSecrets(for: original.id) }
+        var draft = original
+        draft.name = "Shared"
+        draft.sshHost = "ssh.example.invalid"
+        draft.sshUsername = "reader"
+        draft.sshPassword = UUID().uuidString
+        try store.save(draft, from: original)
+
+        let stored = try Data(contentsOf: directory.appendingPathComponent("ssh-bastions.json"))
+        let synced = try XCTUnwrap(cloud.data(forKey: "portsql.ssh-bastions.v1"))
+        for payload in [stored, synced] {
+            XCTAssertFalse(String(decoding: payload, as: UTF8.self).contains(draft.sshPassword))
+        }
+
+        var first = ConnectionProfile(name: "First", engine: .postgresql, host: "db.example.invalid", port: 5432,
+                                      username: "db", password: "", defaultDatabase: "", usesSSHTunnel: true,
+                                      sshHost: "inline.example.invalid")
+        first.sshBastionID = original.id
+        let second = first.duplicate()
+        let decoded = try JSONDecoder().decode(ConnectionProfile.self, from: JSONEncoder().encode(first))
+        XCTAssertEqual(decoded.sshBastionID, original.id)
+        XCTAssertEqual(try store.login(for: decoded).host, "ssh.example.invalid")
+        XCTAssertEqual(try store.login(for: second).password, draft.sshPassword)
+
+        store.delete(original.id)
+        XCTAssertThrowsError(try store.login(for: first)) { error in
+            guard case SSHTunnelError.missingBastion = error else { return XCTFail("Unexpected \(error)") }
+        }
+        XCTAssertTrue(KeychainService.secret(.sshPassword, for: original.id).isEmpty)
+    }
+
     @MainActor func testCorruptSyncStatePreservesOriginalFile() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

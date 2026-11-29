@@ -7,6 +7,51 @@ import NIOSSH
 import XCTest
 
 final class SSHTunnelServiceTests: XCTestCase {
+    func testTerminalNegotiatesPTYAndExchangesBytes() async throws {
+        let service = SSHTunnelService(hostKeyStore: SSHTunnelMemoryHostKeyStore())
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 2)
+        defer { try? group.syncShutdownGracefully() }
+        let server = try await makeSSHServer(group: group, authDelegate: TestPasswordDelegate()) { channel, type in
+            guard case .session = type else { return channel.eventLoop.makeFailedFuture(TestTunnelError.invalidData) }
+            return channel.pipeline.addHandler(TestSSHShell())
+        }.get()
+        defer { try? server.close().wait() }
+        let profile = try sshProfile(for: server)
+        let session = try await SSHTerminalSession.open(SSHLogin(profile), size: .init(columns: 96, rows: 32),
+                                                       service: service, eventLoopGroup: group)
+        defer { session.close() }
+        let guardTimeout = group.next().scheduleTask(in: .seconds(3)) { session.close() }
+        defer { guardTimeout.cancel() }
+        var output = session.output.makeAsyncIterator()
+        let dimensions = try await output.next()
+        XCTAssertEqual(dimensions, Array("96x32".utf8))
+        session.send([0x03])
+        let echoed = try await output.next()
+        XCTAssertEqual(echoed, [0x03])
+    }
+
+    func testConnectionDiagnosticsReportsRefusedSSHForward() async throws {
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+        defer { try? group.syncShutdownGracefully() }
+        let server = try await makeSSHServer(group: group, authDelegate: TestPasswordDelegate()) { channel, _ in
+            channel.eventLoop.makeFailedFuture(TestTunnelError.invalidData)
+        }.get()
+        defer { try? server.close().wait() }
+        do {
+            _ = try await ConnectionTester.test(sshProfile(for: server))
+            XCTFail("Expected SSH forwarding to fail")
+        } catch let failure as ConnectionDiagnostics.Failure {
+            XCTAssertEqual(failure.stage, .sshForwarding)
+        }
+    }
+
+    private func sshProfile(for server: Channel) throws -> ConnectionProfile {
+        ConnectionProfile(name: "Fixture", engine: .mysql, host: "db.example.invalid", port: 3306,
+                          username: "reader", password: "", defaultDatabase: "", usesTLS: false,
+                          usesSSHTunnel: true, sshHost: "127.0.0.1", sshPort: try XCTUnwrap(server.localAddress?.port),
+                          sshUsername: "nio", sshPassword: "gottagofast")
+    }
+
     func testPasswordTunnelForwardsBytes() async throws {
         let service = SSHTunnelService(hostKeyStore: SSHTunnelMemoryHostKeyStore())
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
@@ -187,7 +232,10 @@ final class SSHTunnelServiceTests: XCTestCase {
 
     private func makeSSHServer(
         group: EventLoopGroup,
-        authDelegate: NIOSSHServerUserAuthenticationDelegate
+        authDelegate: NIOSSHServerUserAuthenticationDelegate,
+        childInitializer: @escaping @Sendable (Channel, SSHChannelType) -> EventLoopFuture<Void> = {
+            TestSSHForwarder.handle(channel: $0, channelType: $1)
+        }
     ) -> EventLoopFuture<Channel> {
         let hostKey = NIOSSHPrivateKey(ed25519Key: .init())
         return ServerBootstrap(group: group)
@@ -200,7 +248,7 @@ final class SSHTunnelServiceTests: XCTestCase {
                                 userAuthDelegate: authDelegate
                             )),
                             allocator: channel.allocator,
-                            inboundChildChannelInitializer: TestSSHForwarder.handle(channel:channelType:)
+                            inboundChildChannelInitializer: childInitializer
                         ),
                         TestErrorHandler(),
                     ])
@@ -222,6 +270,34 @@ final class SSHTunnelServiceTests: XCTestCase {
         let response = try await promise.futureResult.get()
         try? await channel.close().get()
         return response
+    }
+}
+
+private final class TestSSHShell: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = SSHChannelData
+    typealias OutboundOut = SSHChannelData
+    private var dimensions: String?
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        switch event {
+        case let request as SSHChannelRequestEvent.PseudoTerminalRequest:
+            dimensions = "\(request.terminalCharacterWidth)x\(request.terminalRowHeight)"
+            context.triggerUserOutboundEvent(ChannelSuccessEvent(), promise: nil)
+        case is SSHChannelRequestEvent.ShellRequest:
+            guard let dimensions else {
+                context.triggerUserOutboundEvent(ChannelFailureEvent(), promise: nil)
+                return
+            }
+            context.triggerUserOutboundEvent(ChannelSuccessEvent(), promise: nil)
+            let data = SSHChannelData(type: .channel, data: .byteBuffer(ByteBuffer(string: dimensions)))
+            context.writeAndFlush(wrapOutboundOut(data), promise: nil)
+        default:
+            context.fireUserInboundEventTriggered(event)
+        }
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        context.writeAndFlush(data, promise: nil)
     }
 }
 

@@ -234,6 +234,7 @@ enum MongoDatabaseClient {
                     _ = try await send(["isMaster": 1, "client": .document(client)], connection: connection, database: "admin")
                 }
             }
+            ConnectionDiagnostics.current?.mark(.databaseLogin)
             // The first application handshake is ordered before authentication and never includes credentials in logs.
             switch profile.mongoConnection.authenticationMechanism {
             case "SCRAM-SHA-1" where !profile.username.isEmpty:
@@ -247,6 +248,7 @@ enum MongoDatabaseClient {
                     using: profile.username.isEmpty ? .unauthenticated : .auto(username: profile.username, password: profile.password),
                     to: profile.authenticationDatabase.isEmpty ? "admin" : profile.authenticationDatabase)
             }
+            ConnectionDiagnostics.current?.mark(.databaseCheck)
             return connection
         } catch { await connection.close(); throw error }
     }

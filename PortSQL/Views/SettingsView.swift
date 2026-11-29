@@ -319,8 +319,8 @@ enum ConnectionSecretLocation {
 
     static var sshNote: String {
         KeychainService.syncsConnectionSecrets
-            ? L10n.text("SSH credentials are stored in Keychain and sync through iCloud Keychain. Portbase opens a local loopback forward and verifies the SSH host key after first trust. Password login and unencrypted OpenSSH Ed25519/ECDSA private keys are supported.")
-            : L10n.text("SSH credentials are stored in Keychain on this device. Portbase opens a local loopback forward and verifies the SSH host key after first trust. Password login and unencrypted OpenSSH Ed25519/ECDSA private keys are supported.")
+            ? L10n.text("SSH credentials sync through iCloud Keychain.")
+            : L10n.text("SSH credentials stay in this device’s Keychain.")
     }
 
     static var certificateNote: String {

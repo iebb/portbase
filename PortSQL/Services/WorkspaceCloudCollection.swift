@@ -85,13 +85,13 @@ struct WorkspaceSyncCollection<Value: Codable & Identifiable & Equatable>: Codab
     private(set) var errorMessage: String?
     private let key: String
     private let url: URL
-    private let cloud: any WorkspaceCloudStorage
+    private let cloud: (any WorkspaceCloudStorage)?
     private var writable = true
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
     private let quotaMessage: String
 
-    init(key: String, url: URL, initial: [Value], initialDate: (Value) -> Date, cloud: any WorkspaceCloudStorage = SystemWorkspaceCloudStorage(), quotaMessage: String = L10n.text("Saved queries are on this device. The library exceeds the iCloud sync limit.")) {
+    init(key: String, url: URL, initial: [Value], initialDate: (Value) -> Date, cloud: (any WorkspaceCloudStorage)? = SystemWorkspaceCloudStorage(), quotaMessage: String = L10n.text("Saved queries are on this device. The library exceeds the iCloud sync limit.")) {
         self.key = key; self.url = url; self.cloud = cloud
         self.quotaMessage = quotaMessage
         encoder = JSONEncoder(); encoder.dateEncodingStrategy = .millisecondsSince1970; encoder.outputFormatting = .sortedKeys
@@ -114,8 +114,10 @@ struct WorkspaceSyncCollection<Value: Codable & Identifiable & Equatable>: Codab
         }
     }
 
-    func save(_ values: [Value]) {
-        guard writable else { return }
+    @discardableResult
+    func save(_ values: [Value], requiresLocalWrite: Bool = false) -> Bool {
+        guard writable else { return false }
+        let previousState = state
         let ids = Set(values.map(\.id))
         for record in state.records where record.value != nil && !ids.contains(record.id) { state.remove(record.id) }
         for value in values {
@@ -123,7 +125,11 @@ struct WorkspaceSyncCollection<Value: Codable & Identifiable & Equatable>: Codab
                 if !equalContent(previous, value) { state.set(value) }
             } else { state.set(value) }
         }
-        persist(push: true)
+        guard persist(push: true) else {
+            if requiresLocalWrite { state = previousState }
+            return false
+        }
+        return true
     }
 
     /// Keep the existing bookmark key readable by older iOS releases. Only a
@@ -170,7 +176,7 @@ struct WorkspaceSyncCollection<Value: Codable & Identifiable & Equatable>: Codab
 
     func mergeCloud() -> [Value]? {
         guard writable else { return nil }
-        if let data = cloud.data(forKey: key) {
+        if let data = cloud?.data(forKey: key) {
             do {
                 let remote = try decoder.decode(WorkspaceSyncCollection<Value>.self, from: data)
                 guard Set(remote.records.map(\.id)).count == remote.records.count,
@@ -187,25 +193,29 @@ struct WorkspaceSyncCollection<Value: Codable & Identifiable & Equatable>: Codab
         return state.values
     }
 
-    private func persist(push: Bool) {
-        guard writable else { return }
+    @discardableResult
+    private func persist(push: Bool) -> Bool {
+        guard writable else { return false }
         do {
             let local = try encoder.encode(state)
             if (try? Data(contentsOf: url)) != local { try WorkspaceFileStore.write(local, to: url) }
-            guard push else { return }
+            guard push else { return true }
+            guard let cloud else { errorMessage = nil; return true }
             var remote = state
             remote.legacySnapshot = nil
             let data = try encoder.encode(remote)
-            guard cloud.data(forKey: key) != data else { errorMessage = nil; return }
+            guard cloud.data(forKey: key) != data else { errorMessage = nil; return true }
             guard WorkspaceCloudQuota.canStore(data, forKey: key, values: cloud.dictionaryRepresentation) else {
                 errorMessage = quotaMessage
-                return
+                return true
             }
             cloud.setData(data, forKey: key)
             cloud.synchronize()
             errorMessage = nil
+            return true
         } catch {
             errorMessage = L10n.text("Saved work could not be written. Free some device storage and try again.")
+            return false
         }
     }
 }

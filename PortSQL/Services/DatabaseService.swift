@@ -1034,6 +1034,7 @@ actor DatabaseService {
 
     private func listMySQLDatabases(profile: ConnectionProfile) async throws -> [String] {
         let connection = try await connectMySQL(profile: profile, database: nil, loggerLabel: "ad.neko.portsql.mysql.databases")
+        ConnectionDiagnostics.current?.mark(.databaseCheck)
         do {
             let rows = try await connection.simpleQuery("SHOW DATABASES").get()
             try await connection.close().get()
@@ -1713,6 +1714,7 @@ actor DatabaseService {
     private func listPostgresDatabases(profile: ConnectionProfile) async throws -> [String] {
         // No database asked for is the profile's own, or `postgres`.
         let connection = try await connectPostgres(profile: profile, database: nil, id: 3, loggerLabel: "ad.neko.portsql.postgres.databases")
+        ConnectionDiagnostics.current?.mark(.databaseCheck)
         do {
             let result = try await connection.query("""
             SELECT datname
@@ -1829,11 +1831,13 @@ actor DatabaseService {
             do {
                 var driverTLS: PostgresConnection.Configuration.TLS = .disable
                 if let tls, tunnelled {
+                    ConnectionDiagnostics.current?.mark(.databaseTLS)
                     // Through a tunnel the app starts TLS itself, to put its own check of the certificate's
                     // name behind it; the driver then speaks over a connection that is already secure.
                     let secured = try await Self.requestPostgresTLS(on: channel, context: tls, serverName: serverName)
                     // Only the server's own answer that it has no TLS lets Prefer TLS go on without it.
                     if !secured, mode != .preferTLS { throw DatabaseServiceError.tlsUnavailable }
+                    ConnectionDiagnostics.current?.mark(.databaseLogin)
                 } else if let tls {
                     driverTLS = mode == .preferTLS ? .prefer(tls) : .require(tls)
                 }

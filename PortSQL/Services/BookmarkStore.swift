@@ -161,6 +161,7 @@ final class BookmarkStore: ObservableObject {
         guard cloudSyncEnabled else { return }
         keyValueStore.synchronize()
         mergeFromCloud()
+        SSHBastionStore.shared.synchronize()
         KeychainService.reconcileConnectionSecrets()
         refreshSecrets()
     }
@@ -328,8 +329,14 @@ final class BookmarkStore: ObservableObject {
     func refreshSyncConflicts() {
         let secrets = KeychainService.conflictedProfileIDs()
         let hostKeys = bookmarks.filter { profile in
-            profile.usesSSHTunnel && SSHTunnelSyncingHostKeyStore.shared.conflict(
-                for: SSHTunnelSyncingHostKeyStore.storeKey(host: profile.sshHost, port: profile.sshPort)) != nil
+            guard profile.usesSSHTunnel else { return false }
+            if let id = profile.sshBastionID {
+                guard let bastion = SSHBastionStore.shared.bastion(with: id) else { return false }
+                let key = SSHTunnelSyncingHostKeyStore.storeKey(host: bastion.host, port: bastion.port)
+                return SSHTunnelSyncingHostKeyStore.shared.conflict(for: key) != nil
+            }
+            let key = SSHTunnelSyncingHostKeyStore.storeKey(host: profile.sshHost, port: profile.sshPort)
+            return SSHTunnelSyncingHostKeyStore.shared.conflict(for: key) != nil
         }.map(\.id)
         let conflicts = secrets.union(hostKeys).intersection(bookmarks.map(\.id))
         if conflicts != syncConflicts { syncConflicts = conflicts }

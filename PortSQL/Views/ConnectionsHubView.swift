@@ -36,6 +36,8 @@ struct ConnectionsHubView: View {
     @State private var colorFilter: ConnectionColor?
     @State private var onlyReadOnly = false
     @State private var importError: String?
+    @State private var terminalProfile: ConnectionProfile?
+    @State private var managesBastions = false
     @Environment(\.connectionSessionOpener) private var sessionOpener
     /// The connection shown in the inspector when connections open in tabs; clicking a card inspects it.
     @State private var inspectedID: UUID?
@@ -84,15 +86,19 @@ struct ConnectionsHubView: View {
                 Divider().ignoresSafeArea()
                 if let sessionOpener {
                     ConnectionInspector(profile: profile, onOpenConsole: { sessionOpener.open(profile.id) }, onDelete: onDelete,
+                                        onOpenSSH: { terminalProfile = profile },
                                         onApplyHistory: { entry in sessionOpener.open(profile.id) { _ = $0.apply(history: entry) } })
                         .frame(width: Sizes.inspectorWidth)
                 } else {
-                    ConnectionInspector(profile: profile, onOpenConsole: onOpenConsole, onDelete: onDelete)
+                    ConnectionInspector(profile: profile, onOpenConsole: onOpenConsole, onDelete: onDelete,
+                                        onOpenSSH: { terminalProfile = profile })
                         .frame(width: Sizes.inspectorWidth)
                 }
             }
         }
         .background(PortSQLPalette.canvasTop.ignoresSafeArea())
+        .sheet(item: $terminalProfile) { SSHTerminalView(profile: $0) }
+        .sheet(isPresented: $managesBastions) { SSHBastionsView() }
         .alert(namingFolder?.title ?? "", isPresented: Binding(get: { namingFolder != nil }, set: { if !$0 { namingFolder = nil } })) {
             TextField("Name", text: $folderName)
             Button("Cancel", role: .cancel) { namingFolder = nil }
@@ -137,6 +143,7 @@ struct ConnectionsHubView: View {
             Button("Import Connection String…", systemImage: "link") { workspace.createBookmark() }
             Divider()
             Button("New SQLite Database…", systemImage: "externaldrive.badge.plus", action: onCreateSQLite)
+            Button("Manage SSH Bastions…", systemImage: "server.rack") { managesBastions = true }
         } label: {
             Label("New Connection", systemImage: "plus").frame(minHeight: Sizes.buttonContent)
         } primaryAction: {
@@ -329,6 +336,7 @@ struct ConnectionsHubView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Spacing.m)], spacing: Spacing.m) {
                     ForEach(filtered) { profile in
                         ConnectionCard(profile: profile, onOpenConsole: onOpenConsole, onDelete: onDelete,
+                                       onOpenSSH: { terminalProfile = profile },
                                        isInspected: sessionOpener != nil && inspectedProfile?.id == profile.id,
                                        onInspect: sessionOpener == nil ? nil : { inspectedID = profile.id })
                     }
@@ -431,6 +439,7 @@ private struct ConnectionCard: View {
     let profile: ConnectionProfile
     var onOpenConsole: (() -> Void)?
     var onDelete: (ConnectionProfile) -> Void
+    var onOpenSSH: () -> Void
     var isInspected = false
     /// Set when connections open in tabs: a click inspects the card and a double-click opens it.
     var onInspect: (() -> Void)?
@@ -522,6 +531,9 @@ private struct ConnectionCard: View {
         } else {
             Button("Connect", systemImage: "bolt.horizontal.fill") { workspace.selectBookmark(profile.id) }
         }
+        if profile.usesSSHTunnel, !profile.engine.isLocal {
+            Button("Open SSH Terminal", systemImage: "terminal", action: onOpenSSH)
+        }
         Button("Edit", systemImage: "pencil") { workspace.selectedProfileForEdit = profile }
         Button("Duplicate Connection", systemImage: "plus.square.on.square") { workspace.selectedProfileForEdit = profile.duplicate() }
         if !bookmarks.folders.isEmpty {
@@ -555,6 +567,7 @@ private struct ConnectionInspector: View {
     let profile: ConnectionProfile
     var onOpenConsole: (() -> Void)?
     var onDelete: (ConnectionProfile) -> Void
+    var onOpenSSH: () -> Void
     /// Opens a recent query; by default it loads into the current workspace.
     var onApplyHistory: ((QueryHistoryEntry) -> Void)?
 
@@ -595,6 +608,13 @@ private struct ConnectionInspector: View {
                     Label("Open Console", systemImage: "terminal").frame(maxWidth: .infinity, minHeight: Sizes.buttonContent)
                 }
                 .buttonStyle(.portbasePrimary)
+            }
+            if profile.usesSSHTunnel, !profile.engine.isLocal {
+                Button(action: onOpenSSH) {
+                    Label("Open SSH Terminal", systemImage: "terminal")
+                        .frame(maxWidth: .infinity, minHeight: Sizes.buttonContent)
+                }
+                .buttonStyle(.portbaseSecondary)
             }
             HStack(spacing: Spacing.s) {
                 Button { workspace.selectedProfileForEdit = profile } label: {

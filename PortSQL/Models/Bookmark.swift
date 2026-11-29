@@ -156,6 +156,7 @@ struct ConnectionProfile: Identifiable, Codable, Hashable {
     }
     var isReadOnly: Bool = false
     var usesSSHTunnel: Bool = false
+    var sshBastionID: UUID? = nil
     var sshHost: String = ""
     var sshPort: Int = 22
     var sshUsername: String = ""
@@ -276,6 +277,7 @@ struct ConnectionProfile: Identifiable, Codable, Hashable {
         case privateCACertificate
         case isReadOnly
         case usesSSHTunnel
+        case sshBastionID
         case sshHost
         case sshPort
         case sshUsername
@@ -423,6 +425,7 @@ struct ConnectionProfile: Identifiable, Codable, Hashable {
         privateCACertificate = try container.decodeIfPresent(String.self, forKey: .privateCACertificate) ?? ""
         isReadOnly = try container.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false
         usesSSHTunnel = try container.decodeIfPresent(Bool.self, forKey: .usesSSHTunnel) ?? false
+        sshBastionID = try container.decodeIfPresent(UUID.self, forKey: .sshBastionID)
         sshHost = try container.decodeIfPresent(String.self, forKey: .sshHost) ?? ""
         sshPort = max(1, try container.decodeIfPresent(Int.self, forKey: .sshPort) ?? 22)
         sshUsername = try container.decodeIfPresent(String.self, forKey: .sshUsername) ?? ""
@@ -465,6 +468,7 @@ struct ConnectionProfile: Identifiable, Codable, Hashable {
         try container.encode(privateCACertificate.isEmpty ? "" : "<keychain>", forKey: .privateCACertificate)
         try container.encode(isReadOnly, forKey: .isReadOnly)
         try container.encode(usesSSHTunnel, forKey: .usesSSHTunnel)
+        try container.encodeIfPresent(sshBastionID, forKey: .sshBastionID)
         try container.encode(sshHost, forKey: .sshHost)
         try container.encode(max(1, sshPort), forKey: .sshPort)
         try container.encode(sshUsername, forKey: .sshUsername)

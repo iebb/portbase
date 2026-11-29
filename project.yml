@@ -67,6 +67,9 @@ packages:
   NIOSSH:
     url: https://github.com/apple/swift-nio-ssh.git
     from: 0.11.0
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    exactVersion: 1.18.0
   SwiftNIO:
     url: https://github.com/apple/swift-nio.git
     from: 2.98.0
@@ -84,12 +87,14 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ad.neko.portsql
         PRODUCT_NAME: PortSQL
-        MARKETING_VERSION: 2.2.0
+        MARKETING_VERSION: 2.3.0
         CURRENT_PROJECT_VERSION: 2
         SWIFT_VERSION: 6.0
         SWIFT_OBJC_BRIDGING_HEADER: PortSQL/PortSQL-Bridging-Header.h
         DEVELOPMENT_TEAM: 7P8CLHDH5G
+        CODE_SIGN_IDENTITY: iPhone Developer
         CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         DEVELOPMENT_ASSET_PATHS: "\"PortSQL/Preview Content\""
@@ -117,6 +122,8 @@ targets:
         product: PostgresNIO
       - package: NIOSSH
         product: NIOSSH
+      - package: SwiftTerm
+        product: SwiftTerm
       - package: SwiftCrypto
         product: Crypto
       - package: SwiftNIO
@@ -152,7 +159,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: ad.neko.portsql
         PRODUCT_NAME: Portbase
         PRODUCT_MODULE_NAME: PortSQL
-        MARKETING_VERSION: 2.2.0
+        MARKETING_VERSION: 2.3.0
         CURRENT_PROJECT_VERSION: 2
         SWIFT_VERSION: 6.0
         SWIFT_OBJC_BRIDGING_HEADER: PortSQL/PortSQL-Bridging-Header.h
@@ -190,6 +197,8 @@ targets:
         product: PostgresNIO
       - package: NIOSSH
         product: NIOSSH
+      - package: SwiftTerm
+        product: SwiftTerm
       - package: SwiftCrypto
         product: Crypto
       - package: SwiftNIO

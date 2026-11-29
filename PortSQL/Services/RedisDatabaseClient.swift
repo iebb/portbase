@@ -646,7 +646,9 @@ enum RedisDatabaseClient {
             }
             let connection = RedisConnection(channel: channel)
             try Task.checkCancellation()
+            ConnectionDiagnostics.current?.mark(.databaseLogin)
             try await authenticate(connection, profile: profile)
+            ConnectionDiagnostics.current?.mark(.databaseCheck)
             // Database zero is the initial selection and is also the only database on Redis Cluster.
             if number != 0 {
                 let result = try await connection.send([Data("SELECT".utf8), Data(String(number).utf8)])
