@@ -3,9 +3,10 @@ import SwiftUI
 
 @main
 struct PortbaseMacApp: App {
-    @StateObject private var bookmarks = BookmarkStore(cloudSyncEnabled: !WorkspaceFileStore.isTestHost)
-    @StateObject private var library = WorkspaceLibraryStore(directory: WorkspaceFileStore.directory, cloudSyncEnabled: !WorkspaceFileStore.isTestHost)
+    @StateObject private var bookmarks = WorkspaceStores.bookmarks
+    @StateObject private var library = WorkspaceStores.library
     @StateObject private var consoles = ConsoleStore()
+    @ObservedObject private var lock = WorkspaceLock.shared
     @NSApplicationDelegateAdaptor(PortbaseAppDelegate.self) private var delegate
 
     init() {
@@ -14,7 +15,7 @@ struct PortbaseMacApp: App {
 
     var body: some Scene {
         Window("Portbase", id: "workspace") {
-            DesktopWorkspaceView()
+            ProtectedWorkspace { DesktopWorkspaceView() }
                 .formStyle(.grouped)
                 .environmentObject(bookmarks)
                 .environmentObject(library)
@@ -31,10 +32,10 @@ struct PortbaseMacApp: App {
         .defaultSize(width: 1280, height: 840)
         .windowResizability(.contentMinSize)
         .windowToolbarStyle(.unifiedCompact)
-        .commands { DesktopCommands(consoles: consoles) }
+        .commands { if !lock.locked { DesktopCommands(consoles: consoles) } }
 
         Settings {
-            DesktopSettingsView()
+            ProtectedWorkspace { DesktopSettingsView() }
                 .environmentObject(bookmarks)
                 .environmentObject(library)
                 .environmentObject(consoles)

@@ -1,7 +1,111 @@
 import XCTest
+import NIOCore
 @testable import PortSQL
 
 final class WorkspaceToolsTests: XCTestCase {
+    func testMaskingRemovesOtherRepresentationsAndPreservesOriginal() throws {
+        var table = QueryResultTable.empty
+        table.columns = [.init(name: "name", type: "text"), .init(name: "data", type: "blob")]
+        table.rows = [.init(cells: [.null, .binary(Data([1]))])]
+        table.documents = ["private"]
+        let masked = table.masking(["data"])
+        XCTAssertNil(masked.documents)
+        XCTAssertEqual(masked.rows[0].cells, [.null, .text("••••")])
+        XCTAssertEqual(table.rows[0].cells[1], .binary(Data([1])))
+        for format in [QueryResultExportFormat.csv, .json] {
+            let maskedURL = try XCTUnwrap(QueryResultExportService.write(masked, format: format, masked: true))
+            let originalURL = try XCTUnwrap(QueryResultExportService.write(table, format: format))
+            XCTAssertNotEqual(maskedURL, originalURL)
+            let exported = try String(contentsOf: maskedURL, encoding: .utf8)
+            XCTAssertFalse(exported.contains("private"))
+            XCTAssertTrue(exported.contains("••••"))
+        }
+    }
+
+    func testComparisonMatchesKeysAndRejectsDuplicatesAndNulls() throws {
+        var first = QueryResultTable.empty
+        first.columns = [.init(name: "id", type: "int"), .init(name: "name", type: "text")]
+        first.rows = [.init(cells: [.integer("1"), .null]), .init(values: ["2", "second"])]
+        var second = first
+        second.rows.reverse()
+        XCTAssertEqual(ResultDifference.changes(first, second, key: 0)?.count, 0)
+        second.rows[1].cells[1] = .text("")
+        XCTAssertEqual(ResultDifference.changes(first, second, key: 0)?.map(\.id), [.integer("1")])
+        second.rows[1].cells[0] = .null
+        XCTAssertNil(ResultDifference.changes(first, second, key: 0))
+        second.rows[1] = second.rows[0]
+        XCTAssertNil(ResultDifference.changes(first, second, key: 0))
+        XCTAssertEqual(ResultDifference.changes(first, second, key: nil)?.count, 1)
+    }
+
+    func testMonitorQueriesAndSlowLogAreReadOnlyAndBounded() throws {
+        for engine in DatabaseEngine.allCases {
+            for report in MonitorQuery.reports(for: engine) {
+                XCTAssertTrue(SQLSafetyService.isReadOnlySQL(report.sql, engine: engine), report.sql)
+            }
+        }
+        for sql in ["SLOWLOG RESET", "SLOWLOG GET -1", "SLOWLOG GET 101", "SLOWLOG GET"] {
+            XCTAssertThrowsError(try RedisCommandService.parse(sql))
+        }
+        let command = try RedisCommandService.parse("SLOWLOG GET 25")
+        let reply = RedisReply.array([.array([.integer(3), .integer(4), .integer(5),
+            .array([.bulk(Data("SET".utf8)), .bulk(Data("secret".utf8))])])])
+        let result = try RedisDatabaseClient.makeResult(reply: reply, command: command)
+        XCTAssertEqual(result.rows.first?.values, ["3", "4", "5", "SET"])
+    }
+
+    func testShortcutsRequireApprovalForExactReadOnlyQueryAndConnection() throws {
+        var profile = ConnectionProfile(name: "Test", engine: .postgresql, host: "db.example", port: 5432,
+                                        username: "reader", password: "", database: "app", isReadOnly: true)
+        var query = SavedQuerySnippet(title: "Count", sql: "SELECT 1", bookmarkID: profile.id)
+        let original = try XCTUnwrap(ApprovedQuery.fingerprint(query, profile: profile))
+        profile.host = "other.example"
+        XCTAssertNotEqual(ApprovedQuery.fingerprint(query, profile: profile), original)
+        profile.host = "db.example"
+        query.sql = "SELECT 2"
+        XCTAssertNotEqual(ApprovedQuery.fingerprint(query, profile: profile), original)
+        for text in ["DELETE FROM demo", "SELECT :value", "SELECT 1; SELECT 2"] {
+            query.sql = text
+            XCTAssertNil(ApprovedQuery.fingerprint(query, profile: profile))
+        }
+        query.sql = "SELECT 1"
+        profile.isReadOnly = false
+        XCTAssertNil(ApprovedQuery.fingerprint(query, profile: profile))
+    }
+
+    func testTableCopyChecksTypesNamesAndTruncation() throws {
+        let source = ConnectionProfile(name: "Source", engine: .postgresql, host: "db.example", port: 5432,
+                                       username: "reader", password: "", database: "app")
+        let target = source.duplicate()
+        var table = QueryResultTable.empty
+        table.columns = [.init(name: "a\"b", type: "text")]
+        func plan(_ type: String) -> TableCopy {
+            TableCopy(source: source, destination: target, schema: "public", name: "order", rows: table, types: [type])
+        }
+        XCTAssertEqual(try plan("text").ddl(), #"CREATE TABLE "public"."order" ("a""b" text)"#)
+        XCTAssertTrue(plan("text").insert(2).hasSuffix("VALUES ($1), ($2)"))
+        XCTAssertTrue(TableCopy.allowed("numeric(12,2)"))
+        XCTAssertFalse(TableCopy.allowed("text DEFAULT current_user"))
+        XCTAssertThrowsError(try plan("text); DROP TABLE t; --").ddl())
+        table.isTruncated = true
+        XCTAssertThrowsError(try plan("text").ddl())
+    }
+
+    func testSFTPDirectoryDecodingRejectsUnsafeNamesAndTruncatedPackets() throws {
+        for name in ["", ".", "..", "../a", "a/b", "\0", "a\nb"] { XCTAssertFalse(SFTPEntry.validName(name)) }
+        var packet = ByteBuffer()
+        packet.writeInteger(UInt32(1))
+        packet.writeInteger(UInt32(3))
+        packet.writeString("dir")
+        packet.writeInteger(UInt32(0))
+        packet.writeInteger(UInt32(4))
+        XCTAssertThrowsError(try SFTPClient.entries(packet))
+        packet.writeInteger(UInt32(0o40755))
+        let entry = try XCTUnwrap(SFTPClient.entries(packet).first)
+        XCTAssertTrue(entry.directory)
+        XCTAssertEqual(entry.name, "dir")
+    }
+
     func testLineNavigationAndCommentsPreserveUTF16AndCRLF() throws {
         let text = "  SELECT '🦊';\r\nSELECT 2;\r\n"
         let firstLength = "  SELECT '🦊';\r\n".utf16.count

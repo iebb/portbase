@@ -14,7 +14,7 @@ struct DataTransferMenu: View {
             Button {
                 present(.exportData)
             } label: { Label("Export All Rows…", systemImage: "square.and.arrow.up") }
-            .disabled(workspace.selectedBookmark?.engine.supportsFullExport != true)
+            .disabled(!workspace.maskedNames.isEmpty || workspace.selectedBookmark?.engine.supportsFullExport != true)
         } label: {
             Label("Data Transfer", systemImage: "arrow.up.arrow.down")
                 .labelStyle(.iconOnly)

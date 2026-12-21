@@ -722,6 +722,14 @@ enum RedisDatabaseClient {
                 columns = [L10n.text("Entry ID"), L10n.text("Fields")]
                 rows = parsed.map { [$0.id.cell, RedisReply.array($0.fields).cell] }
             }
+        case "SLOWLOG":
+            columns = ["ID", "Unix", "µs", L10n.text("Command")]
+            guard let entries = reply.elements else { throw RedisClientError.malformedReply }
+            rows = try entries.map { entry in
+                guard let fields = entry.elements, fields.count >= 4,
+                      let verb = fields[3].elements?.first else { throw RedisClientError.malformedReply }
+                return [fields[0].cell, fields[1].cell, fields[2].cell, verb.cell]
+            }
         case "INFO":
             guard let bytes = reply.bytes, let text = String(data: bytes, encoding: .utf8) else { throw RedisClientError.malformedReply }
             columns = [L10n.text("Field"), L10n.text("Value")]

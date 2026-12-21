@@ -4,11 +4,10 @@ import NIOPosix
 import NIOSSH
 
 enum SSHTerminalError: LocalizedError {
-    case alreadyOpen, rejectedPTY, rejectedShell, timedOut, closedEarly, outputOverflow
+    case rejectedPTY, rejectedShell, timedOut, closedEarly, outputOverflow
 
     var errorDescription: String? {
         switch self {
-        case .alreadyOpen: L10n.text("Close the open SSH terminal first.")
         case .rejectedPTY: L10n.text("The SSH server refused to allocate a terminal.")
         case .rejectedShell: L10n.text("The SSH server refused to start a shell.")
         case .timedOut: L10n.text("The SSH server did not open a shell in time.")
@@ -36,6 +35,7 @@ struct SSHTerminalSession: Sendable {
     static func open(
         _ login: SSHLogin,
         size: SSHTerminalSize,
+        sftp: Bool = false,
         service: SSHTunnelService = .shared,
         eventLoopGroup: EventLoopGroup = MultiThreadedEventLoopGroup.singleton
     ) async throws -> Self {
@@ -58,7 +58,7 @@ struct SSHTerminalSession: Sendable {
                         handler.createChannel(opened, channelType: .session) { channel, _ in
                             channel.eventLoop.makeCompletedFuture {
                                 try channel.pipeline.syncOperations.addHandler(
-                                    SSHTerminalHandler(size: size, ready: ready, output: continuation)
+                                    SSHTerminalHandler(size: size, sftp: sftp, ready: ready, output: continuation)
                                 )
                             }
                         }
@@ -83,6 +83,11 @@ struct SSHTerminalSession: Sendable {
             try Task.checkCancellation()
             throw error
         }
+    }
+
+    func closeAfterTimeout() -> Scheduled<Void> {
+        let connection = parent
+        return parent.eventLoop.scheduleTask(in: .seconds(30)) { connection.close(promise: nil) }
     }
 
     func send(_ bytes: [UInt8]) {
@@ -110,16 +115,24 @@ private final class SSHTerminalHandler: ChannelInboundHandler {
     private enum State { case waitingForPTY, waitingForShell, running, ended }
     private var state = State.waitingForPTY
     private let size: SSHTerminalSize
+    private let sftp: Bool
     private let ready: EventLoopPromise<Void>
     private let output: AsyncThrowingStream<[UInt8], Error>.Continuation
 
-    init(size: SSHTerminalSize, ready: EventLoopPromise<Void>, output: AsyncThrowingStream<[UInt8], Error>.Continuation) {
+    init(size: SSHTerminalSize, sftp: Bool, ready: EventLoopPromise<Void>, output: AsyncThrowingStream<[UInt8], Error>.Continuation) {
+        self.sftp = sftp
         self.size = size
         self.ready = ready
         self.output = output
     }
 
     func channelActive(context: ChannelHandlerContext) {
+        if sftp {
+            state = .waitingForShell
+            context.triggerUserOutboundEvent(SSHChannelRequestEvent.SubsystemRequest(subsystem: "sftp", wantReply: true), promise: nil)
+            context.fireChannelActive()
+            return
+        }
         context.triggerUserOutboundEvent(SSHChannelRequestEvent.PseudoTerminalRequest(
             wantReply: true, term: "xterm-256color", terminalCharacterWidth: size.columns,
             terminalRowHeight: size.rows, terminalPixelWidth: 0, terminalPixelHeight: 0,
@@ -139,14 +152,15 @@ private final class SSHTerminalHandler: ChannelInboundHandler {
         case (.waitingForPTY, is ChannelFailureEvent):
             errorCaught(context: context, error: SSHTerminalError.rejectedPTY)
         case (.waitingForShell, is ChannelFailureEvent):
-            errorCaught(context: context, error: SSHTerminalError.rejectedShell)
+            errorCaught(context: context, error: sftp ? SFTPFailure.invalidReply : SSHTerminalError.rejectedShell)
         default:
             context.fireUserInboundEventTriggered(event)
         }
     }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
-        guard case .byteBuffer(let bytes) = unwrapInboundIn(data).data else { return }
+        let packet = unwrapInboundIn(data)
+        guard !sftp || packet.type == .channel, case .byteBuffer(let bytes) = packet.data else { return }
         if case .dropped = output.yield(Array(bytes.readableBytesView)) {
             errorCaught(context: context, error: SSHTerminalError.outputOverflow)
         }

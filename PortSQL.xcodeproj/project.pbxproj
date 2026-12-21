@@ -11,9 +11,23 @@
 		9DCBCC6933CA79DBDCB22131 /* SSHBastionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */; };
 		A40B48EA93A151557A52DBFA /* SSHBastionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9941F841860D704936CAC397 /* SSHBastionsView.swift */; };
 		638DA3B263832E177B1CCFBE /* SSHBastionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9941F841860D704936CAC397 /* SSHBastionsView.swift */; };
+		2B607624E3365A8B0294D067 /* ShortcutQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 147C21AD6616E8F0CA59C776 /* ShortcutQuery.swift */; };
+		9CEC3A3BC5943F6C5D505C98 /* SFTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84701E018A054DD54EF4F440 /* SFTPClient.swift */; };
 		C841DD32AD3BC8C5B94FB552 /* SSHTerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */; };
+		DBBA596A38EC668F3A025AA6 /* SFTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84701E018A054DD54EF4F440 /* SFTPClient.swift */; };
+		EF0AB7DB938DC81565AD82A9 /* ShortcutQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 147C21AD6616E8F0CA59C776 /* ShortcutQuery.swift */; };
 		4397F80C049C5E65AB94B777 /* SSHTerminalSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */; };
+		09DB7EFCBCB8FD36B32C6003 /* ResultTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843F165350CA0DB12E45B8FB /* ResultTools.swift */; };
+		1949C071A91588C910FDBBE4 /* WorkspacePrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A1F6F64B3FEDA61D4083B8 /* WorkspacePrivacy.swift */; };
+		42128E2C34BAFD4294141888 /* TableCopyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A658A53F62CC356EED5125 /* TableCopyView.swift */; };
+		B5413F7A6E44B5C4BE1373C2 /* ServerMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E432233CE3C170FE7E99641 /* ServerMonitor.swift */; };
+		C2A896DCC71D59A12B63AA8B /* SFTPBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F1A86B1C7CBE8826878AC9 /* SFTPBrowser.swift */; };
 		DB7F77ABF8D7648D09A5E02A /* SSHTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */; };
+		30B30DCC4126805D35B510C2 /* WorkspacePrivacy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A1F6F64B3FEDA61D4083B8 /* WorkspacePrivacy.swift */; };
+		58E0F6CF4FFE3A10869BBFDC /* TableCopyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A658A53F62CC356EED5125 /* TableCopyView.swift */; };
+		AE4AA52BA7808BB0138E0008 /* ResultTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843F165350CA0DB12E45B8FB /* ResultTools.swift */; };
+		BA0875B938454E498C59E407 /* ServerMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E432233CE3C170FE7E99641 /* ServerMonitor.swift */; };
+		E1A7A4992586490AEE1539AC /* SFTPBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F1A86B1C7CBE8826878AC9 /* SFTPBrowser.swift */; };
 		E25494B4C4DAFDE04DCE3460 /* SSHTerminalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */; };
 		B295109FC5314FC19C304F3A /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 1DAA678A6528187455A1E29E /* SwiftTerm */; };
 		5691C2FD2E464B0CBDA1E401 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 07A65F833B31091C7479B2BC /* SwiftTerm */; };
@@ -512,7 +526,14 @@
 /* Begin PBXFileReference section */
 		86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHBastionStore.swift; sourceTree = "<group>"; };
 		9941F841860D704936CAC397 /* SSHBastionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHBastionsView.swift; sourceTree = "<group>"; };
+		147C21AD6616E8F0CA59C776 /* ShortcutQuery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutQuery.swift; sourceTree = "<group>"; };
+		84701E018A054DD54EF4F440 /* SFTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFTPClient.swift; sourceTree = "<group>"; };
 		EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHTerminalSession.swift; sourceTree = "<group>"; };
+		26A1F6F64B3FEDA61D4083B8 /* WorkspacePrivacy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspacePrivacy.swift; sourceTree = "<group>"; };
+		5E432233CE3C170FE7E99641 /* ServerMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerMonitor.swift; sourceTree = "<group>"; };
+		843F165350CA0DB12E45B8FB /* ResultTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultTools.swift; sourceTree = "<group>"; };
+		94F1A86B1C7CBE8826878AC9 /* SFTPBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SFTPBrowser.swift; sourceTree = "<group>"; };
+		F0A658A53F62CC356EED5125 /* TableCopyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TableCopyView.swift; sourceTree = "<group>"; };
 		9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHTerminalView.swift; sourceTree = "<group>"; };
 		04DF60A3CC28A1715A9CEB85 /* PlatformSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformSupport.swift; sourceTree = "<group>"; };
 		06884A4A0D4CF08C5F732F1B /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
@@ -952,6 +973,8 @@
 				D51D052A6EDBBBEC17FF22ED /* SQLTemplateService.swift */,
 				F7815F00324F38C695376075 /* SSHTunnelService.swift */,
 				86AAE292055FD7E0B05D2A2D /* SSHBastionStore.swift */,
+				84701E018A054DD54EF4F440 /* SFTPClient.swift */,
+				147C21AD6616E8F0CA59C776 /* ShortcutQuery.swift */,
 				EDCC945F79F578A3C19E891D /* SSHTerminalSession.swift */,
 				0C089743D251DA045230473A /* BlowfishConstants.swift */,
 				5451D495ABC0362FE34F1369 /* BcryptPBKDF.swift */,
@@ -1154,6 +1177,11 @@
 				BAB4B90B9E2012A5B3E9A05E /* DataEditorSheet.swift */,
 				0F6BC863971FF6A60E205187 /* BookmarkEditorView.swift */,
 				9941F841860D704936CAC397 /* SSHBastionsView.swift */,
+				843F165350CA0DB12E45B8FB /* ResultTools.swift */,
+				5E432233CE3C170FE7E99641 /* ServerMonitor.swift */,
+				94F1A86B1C7CBE8826878AC9 /* SFTPBrowser.swift */,
+				F0A658A53F62CC356EED5125 /* TableCopyView.swift */,
+				26A1F6F64B3FEDA61D4083B8 /* WorkspacePrivacy.swift */,
 				9DD5E7A5D74982C8537E1462 /* SSHTerminalView.swift */,
 				BE030789639C0794B0357C03 /* ResultsCard.swift */,
 				3B7A6E37F4A52691A449E8B5 /* QueryEditorCard.swift */,
@@ -1538,7 +1566,14 @@
 				72E8F1031F1CE65D20232A94 /* SSHTunnelService.swift in Sources */,
 				9DCBCC6933CA79DBDCB22131 /* SSHBastionStore.swift in Sources */,
 				638DA3B263832E177B1CCFBE /* SSHBastionsView.swift in Sources */,
+				DBBA596A38EC668F3A025AA6 /* SFTPClient.swift in Sources */,
+				EF0AB7DB938DC81565AD82A9 /* ShortcutQuery.swift in Sources */,
 				4397F80C049C5E65AB94B777 /* SSHTerminalSession.swift in Sources */,
+				09DB7EFCBCB8FD36B32C6003 /* ResultTools.swift in Sources */,
+				C2A896DCC71D59A12B63AA8B /* SFTPBrowser.swift in Sources */,
+				BA0875B938454E498C59E407 /* ServerMonitor.swift in Sources */,
+				42128E2C34BAFD4294141888 /* TableCopyView.swift in Sources */,
+				1949C071A91588C910FDBBE4 /* WorkspacePrivacy.swift in Sources */,
 				E25494B4C4DAFDE04DCE3460 /* SSHTerminalView.swift in Sources */,
 				062F334EA4215AD3FB3A31F1 /* BlowfishConstants.swift in Sources */,
 				91AC4848D37E5B366105F39F /* BcryptPBKDF.swift in Sources */,
@@ -1811,7 +1846,14 @@
 				0E4CEB096CE0332F952E2B13 /* SSHTunnelService.swift in Sources */,
 				5D9AC29BC36ACF4C9F90907C /* SSHBastionStore.swift in Sources */,
 				A40B48EA93A151557A52DBFA /* SSHBastionsView.swift in Sources */,
+				9CEC3A3BC5943F6C5D505C98 /* SFTPClient.swift in Sources */,
+				2B607624E3365A8B0294D067 /* ShortcutQuery.swift in Sources */,
 				C841DD32AD3BC8C5B94FB552 /* SSHTerminalSession.swift in Sources */,
+				AE4AA52BA7808BB0138E0008 /* ResultTools.swift in Sources */,
+				E1A7A4992586490AEE1539AC /* SFTPBrowser.swift in Sources */,
+				B5413F7A6E44B5C4BE1373C2 /* ServerMonitor.swift in Sources */,
+				58E0F6CF4FFE3A10869BBFDC /* TableCopyView.swift in Sources */,
+				30B30DCC4126805D35B510C2 /* WorkspacePrivacy.swift in Sources */,
 				DB7F77ABF8D7648D09A5E02A /* SSHTerminalView.swift in Sources */,
 				DAC16B83127C9457F01BF4BD /* BlowfishConstants.swift in Sources */,
 				A0D2E45FD138770E1796EA09 /* BcryptPBKDF.swift in Sources */,
@@ -1968,7 +2010,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
 				PRODUCT_NAME = Portbase;
@@ -2064,6 +2106,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Portbase;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Portbase";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -2074,7 +2117,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;
@@ -2127,7 +2170,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
@@ -2152,6 +2195,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Portbase;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Portbase";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -2162,7 +2206,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;
@@ -2214,7 +2258,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				ONLY_ACTIVE_ARCH = NO;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_MODULE_NAME = PortSQL;
@@ -2274,6 +2318,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Portbase;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Portbase";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -2284,7 +2329,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ad.neko.portsql;
 				PRODUCT_NAME = PortSQL;
 				SDKROOT = iphoneos;

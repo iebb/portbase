@@ -38,6 +38,7 @@ struct ResultsCard: View {
                         Spacer(minLength: 0)
                     }
                     HStack(spacing: Spacing.s) {
+                        if hasTabularResult { ResultTools() }
                         if workspace.isDocumentDatabase { MongoInsertDocumentButton() }
                         if !workspace.isRunning && workspace.selectedBookmark?.isReadOnly != true && workspace.canInsertIntoCurrentTable {
                             Button {

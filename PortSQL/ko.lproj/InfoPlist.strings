@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "Portbase";
 
 "NSLocalNetworkUsageDescription" = "Portbase가 로컬 네트워크의 데이터베이스 서버에 연결합니다.";
+"NSFaceIDUsageDescription" = "Portbase 잠금 해제";

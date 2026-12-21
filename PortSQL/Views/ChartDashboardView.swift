@@ -47,6 +47,8 @@ private struct ChartDashboard: View, @MainActor Equatable {
     let onEdit: (SavedVisualizationPreset) -> Void
 
     @StateObject private var refresh = ChartRefreshProgress()
+    @Environment(\.scenePhase) private var phase
+    @State private var interval = 0
     @State private var width: CGFloat = 0
     @State private var namingPage: PageNaming?
     @State private var pageName = ""
@@ -111,6 +113,18 @@ private struct ChartDashboard: View, @MainActor Equatable {
             .onGeometryChange(for: CGFloat.self) { $0.size.width - Spacing.l * 2 } action: { width = $0 }
         }
         .background(PortbaseBackdrop().ignoresSafeArea())
+        .onDisappear { stopAutoRefresh() }
+        .onChange(of: charts.map(\.id)) { stopAutoRefresh() }
+        .onChange(of: currentPage.id) { interval = 0; refresh.cancel() }
+        .onChange(of: phase) { if phase != .active { stopAutoRefresh() } }
+        .task(id: interval) {
+            guard interval > 0 else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(interval)) } catch { return }
+                guard phase == .active, !Task.isCancelled else { return }
+                if !refresh.isRefreshing { refresh.start(count: charts.count) }
+            }
+        }
         .alert(namingPage.map { if case .new = $0 { return L10n.text("New Page") }; return L10n.text("Rename Page") } ?? "",
                isPresented: Binding(get: { namingPage != nil }, set: { if !$0 { namingPage = nil } })) {
             TextField("Page name", text: $pageName)
@@ -244,6 +258,12 @@ private struct ChartDashboard: View, @MainActor Equatable {
         return names.sorted()
     }
 
+    private func stopAutoRefresh() {
+        guard interval != 0 else { return }
+        interval = 0
+        if refresh.isRefreshing { refresh.cancel() }
+    }
+
     private var filterBar: some View {
         let page = currentPage
         let parameters = pageParameters(page).filter { $0 != ChartPage.startParameter && $0 != ChartPage.endParameter }
@@ -277,7 +297,20 @@ private struct ChartDashboard: View, @MainActor Equatable {
                 .buttonStyle(.plain)
             }
             Spacer(minLength: 0)
+            Menu {
+                Picker("Auto Refresh", selection: $interval) {
+                    Text("Off").tag(0)
+                    ForEach([15, 30, 60, 300], id: \.self) { seconds in
+                        Text(verbatim: Duration.seconds(seconds).formatted(.units())).tag(seconds)
+                    }
+                }
+            } label: {
+                Label("Auto Refresh", systemImage: interval == 0 ? "timer" : "timer.circle.fill")
+                    .labelStyle(.iconOnly).frame(minWidth: Sizes.control, minHeight: Sizes.control)
+            }
+            .disabled(charts.isEmpty)
             RefreshAllButton(progress: refresh) { refresh.start(count: charts.count) }
+                .onReceive(refresh.$cancellation.dropFirst()) { _ in interval = 0 }
         }
     }
 

@@ -277,11 +277,12 @@ enum QueryResultExportFormat: String, CaseIterable, Identifiable {
 }
 
 enum QueryResultExportService {
-    static func write(_ result: QueryResultTable, format: QueryResultExportFormat) -> URL? {
+    static func write(_ result: QueryResultTable, format: QueryResultExportFormat, masked: Bool = false) -> URL? {
         guard !result.columns.isEmpty || (format == .json && result.documents != nil) else { return nil }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PortSQLExports", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let url = directory.appendingPathComponent("portbase-result.\(format.fileExtension)")
+        let filename = masked ? "portbase-masked" : "portbase-result"
+        let url = directory.appendingPathComponent("\(filename).\(format.fileExtension)")
         let text: String
         switch format {
         case .csv:

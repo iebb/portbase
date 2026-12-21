@@ -12,6 +12,7 @@ struct SettingsView: View {
                     .listRowInsets(EdgeInsets(top: Spacing.s, leading: 0, bottom: Spacing.s, trailing: 0))
             }
 
+            PrivacySettings()
             AppearanceSettingsSection()
             EditorThemeSettingsSection()
             ResultHeaderStyleSettingsSection()

@@ -10,7 +10,7 @@ enum RedisCommandService {
         "SCAN", "HSCAN", "SSCAN", "ZSCAN", "HGET", "HMGET", "HEXISTS", "HLEN", "HSTRLEN", "LLEN", "LINDEX", "LRANGE",
         "SCARD", "SISMEMBER", "SMISMEMBER", "ZCARD", "ZCOUNT", "ZLEXCOUNT", "ZSCORE", "ZMSCORE", "ZRANK", "ZREVRANK",
         "ZRANGE", "ZREVRANGE", "ZRANGEBYSCORE", "ZREVRANGEBYSCORE", "XLEN", "XRANGE", "XREVRANGE",
-        "DBSIZE", "TIME", "INFO", "OBJECT", "MEMORY"
+        "DBSIZE", "TIME", "INFO", "OBJECT", "MEMORY", "SLOWLOG"
     ]
     private static let writes: Set<String> = [
         "SET", "SETNX", "SETEX", "PSETEX", "MSET", "MSETNX", "GETDEL", "APPEND", "SETRANGE", "INCR", "DECR", "INCRBY", "DECRBY", "INCRBYFLOAT",
@@ -134,6 +134,9 @@ enum RedisCommandService {
         case "XRANGE", "XREVRANGE":
             try count(6...6)
             guard word(4) == "COUNT", let limit = number(5), (1...Int64(maximumRows)).contains(limit) else { throw RedisClientError.invalidCommand }
+        case "SLOWLOG":
+            try count(3...3)
+            guard word(1) == "GET", (1...100).contains(number(2) ?? 0) else { throw RedisClientError.invalidCommand }
         case "INFO":
             try count(1...2)
             guard args.count == 1 || ["DEFAULT", "SERVER", "CLIENTS", "MEMORY", "PERSISTENCE", "STATS", "REPLICATION", "CPU", "KEYSPACE", "ERRORSTATS"].contains(word(1)) else { throw RedisClientError.unsupportedCommand }

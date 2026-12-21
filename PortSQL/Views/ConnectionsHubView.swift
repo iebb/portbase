@@ -37,6 +37,9 @@ struct ConnectionsHubView: View {
     @State private var onlyReadOnly = false
     @State private var importError: String?
     @State private var terminalProfile: ConnectionProfile?
+    @State private var monitor: ConnectionProfile?
+    @State private var files: ConnectionProfile?
+    @State private var copying = false
     @State private var managesBastions = false
     @Environment(\.connectionSessionOpener) private var sessionOpener
     /// The connection shown in the inspector when connections open in tabs; clicking a card inspects it.
@@ -86,18 +89,21 @@ struct ConnectionsHubView: View {
                 Divider().ignoresSafeArea()
                 if let sessionOpener {
                     ConnectionInspector(profile: profile, onOpenConsole: { sessionOpener.open(profile.id) }, onDelete: onDelete,
-                                        onOpenSSH: { terminalProfile = profile },
+                                        onOpenSSH: { terminalProfile = profile }, onFiles: { files = profile }, onMonitor: { monitor = profile },
                                         onApplyHistory: { entry in sessionOpener.open(profile.id) { _ = $0.apply(history: entry) } })
                         .frame(width: Sizes.inspectorWidth)
                 } else {
                     ConnectionInspector(profile: profile, onOpenConsole: onOpenConsole, onDelete: onDelete,
-                                        onOpenSSH: { terminalProfile = profile })
+                                        onOpenSSH: { terminalProfile = profile }, onFiles: { files = profile }, onMonitor: { monitor = profile })
                         .frame(width: Sizes.inspectorWidth)
                 }
             }
         }
         .background(PortSQLPalette.canvasTop.ignoresSafeArea())
         .sheet(item: $terminalProfile) { SSHTerminalView(profile: $0) }
+        .sheet(item: $monitor) { ServerMonitor(profile: $0) }
+        .sheet(item: $files) { SFTPBrowser(profile: $0) }
+        .sheet(isPresented: $copying) { TableCopyView() }
         .sheet(isPresented: $managesBastions) { SSHBastionsView() }
         .alert(namingFolder?.title ?? "", isPresented: Binding(get: { namingFolder != nil }, set: { if !$0 { namingFolder = nil } })) {
             TextField("Name", text: $folderName)
@@ -144,6 +150,7 @@ struct ConnectionsHubView: View {
             Divider()
             Button("New SQLite Database…", systemImage: "externaldrive.badge.plus", action: onCreateSQLite)
             Button("Manage SSH Bastions…", systemImage: "server.rack") { managesBastions = true }
+            Button("Copy Table", systemImage: "square.on.square") { copying = true }
         } label: {
             Label("New Connection", systemImage: "plus").frame(minHeight: Sizes.buttonContent)
         } primaryAction: {
@@ -336,7 +343,7 @@ struct ConnectionsHubView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Spacing.m)], spacing: Spacing.m) {
                     ForEach(filtered) { profile in
                         ConnectionCard(profile: profile, onOpenConsole: onOpenConsole, onDelete: onDelete,
-                                       onOpenSSH: { terminalProfile = profile },
+                                       onOpenSSH: { terminalProfile = profile }, onFiles: { files = profile }, onMonitor: { monitor = profile },
                                        isInspected: sessionOpener != nil && inspectedProfile?.id == profile.id,
                                        onInspect: sessionOpener == nil ? nil : { inspectedID = profile.id })
                     }
@@ -440,6 +447,8 @@ private struct ConnectionCard: View {
     var onOpenConsole: (() -> Void)?
     var onDelete: (ConnectionProfile) -> Void
     var onOpenSSH: () -> Void
+    var onFiles: () -> Void
+    var onMonitor: () -> Void
     var isInspected = false
     /// Set when connections open in tabs: a click inspects the card and a double-click opens it.
     var onInspect: (() -> Void)?
@@ -533,6 +542,12 @@ private struct ConnectionCard: View {
         }
         if profile.usesSSHTunnel, !profile.engine.isLocal {
             Button("Open SSH Terminal", systemImage: "terminal", action: onOpenSSH)
+            Button(action: onFiles) {
+                Label { Text(verbatim: "SFTP") } icon: { Image(systemName: "folder") }
+            }
+        }
+        if !MonitorQuery.reports(for: profile.engine).isEmpty {
+            Button("Server Monitor", systemImage: "waveform.path.ecg", action: onMonitor)
         }
         Button("Edit", systemImage: "pencil") { workspace.selectedProfileForEdit = profile }
         Button("Duplicate Connection", systemImage: "plus.square.on.square") { workspace.selectedProfileForEdit = profile.duplicate() }
@@ -568,6 +583,8 @@ private struct ConnectionInspector: View {
     var onOpenConsole: (() -> Void)?
     var onDelete: (ConnectionProfile) -> Void
     var onOpenSSH: () -> Void
+    var onFiles: () -> Void
+    var onMonitor: () -> Void
     /// Opens a recent query; by default it loads into the current workspace.
     var onApplyHistory: ((QueryHistoryEntry) -> Void)?
 
@@ -610,8 +627,21 @@ private struct ConnectionInspector: View {
                 .buttonStyle(.portbasePrimary)
             }
             if profile.usesSSHTunnel, !profile.engine.isLocal {
-                Button(action: onOpenSSH) {
-                    Label("Open SSH Terminal", systemImage: "terminal")
+                HStack {
+                    Button(action: onOpenSSH) {
+                        Label("Open SSH Terminal", systemImage: "terminal")
+                            .frame(maxWidth: .infinity, minHeight: Sizes.buttonContent)
+                    }
+                    Button(action: onFiles) {
+                        Label { Text(verbatim: "SFTP") } icon: { Image(systemName: "folder") }
+                            .frame(minHeight: Sizes.buttonContent)
+                    }
+                }
+                .buttonStyle(.portbaseSecondary)
+            }
+            if !MonitorQuery.reports(for: profile.engine).isEmpty {
+                Button(action: onMonitor) {
+                    Label("Server Monitor", systemImage: "waveform.path.ecg")
                         .frame(maxWidth: .infinity, minHeight: Sizes.buttonContent)
                 }
                 .buttonStyle(.portbaseSecondary)

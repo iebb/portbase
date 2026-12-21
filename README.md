@@ -74,6 +74,37 @@ engine-aware checks and confirmation; relational row edits require an identified
 source row. Queries default to a 30-second timeout, and materialized results are
 limited to 10,000 rows with explicit truncation.
 
+## Monitoring, comparison and transfers
+
+- In **Servers**, open a connection’s menu or inspector for **Server Monitor**.
+  PostgreSQL, MySQL and MariaDB show connections, active queries, locks and
+  replication status, subject to server version and permissions. Redis shows
+  memory, hit rate, keyspace, replication and slow commands without arguments.
+- Choose **SFTP** on an SSH connection or saved bastion to browse files under
+  the login directory. Downloads and uploads are limited to 16 MiB. Uploads
+  create new files exclusively. An interruption may leave a partial file.
+  Bastions also open standalone terminals with up to four tabs, reconnect and
+  command snippets. Snippets live until you close the sheet and insert text
+  without pressing Return.
+- Choose **Copy Table** from the new connection menu. Preview the SQL before
+  creating a new table on another connection of the same engine (PostgreSQL,
+  MySQL or MariaDB). This copies up to 10,000 rows and supported column types,
+  omitting constraints, indexes, defaults and generation rules. PostgreSQL uses
+  the public schema. MySQL and MariaDB use the default database and may leave
+  an empty table if the insert rolls back.
+- In **Result Tools**, keep one in-memory snapshot, then compare another loaded
+  result by row order or unique key. Both need the same column names and order.
+  Masking applies by column name in that console, including grid copies and
+  loaded-result exports. It disables edits and full export until cleared. It
+  does not redact the database, SQL text, earlier exports or separate queries.
+- **Auto Refresh** on a chart page runs read-only queries at the chosen interval.
+  It starts off and stops when you leave the page or the app becomes inactive.
+- In **Settings**, enable **App Lock** to use device authentication, including
+  biometrics when available. **Apple Shortcuts** lets you approve individual
+  saved queries on read-only SQL connections. Use **Run Saved Query** for
+  unmasked JSON results up to 1 MiB. Unlock the app first if locked. Changing
+  the query or its connection requires approval again.
+
 ## Build from source
 
 Use macOS with Xcode 27 or newer and Swift 6 support. The iOS app targets iOS 18

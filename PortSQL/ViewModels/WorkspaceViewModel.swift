@@ -57,6 +57,22 @@ final class WorkspaceViewModel: ObservableObject {
     /// Foreign keys in other tables that point at the browsed table, for opening the rows that reference a row.
     @Published private(set) var referencingKeys: [SchemaRelationship] = []
     private var relationshipTask: Task<Void, Never>?
+    @Published private(set) var maskedNames = Set<String>()
+
+    func clearMasks() {
+        guard !hasPendingChanges, !isRunning, !isSubmittingPendingEdits,
+              resultSets.indices.contains(selectedResultIndex) else { return }
+        maskedNames.removeAll()
+        result = resultSets[selectedResultIndex]
+    }
+
+    func maskColumn(_ name: String, enabled: Bool) {
+        guard !hasPendingChanges, !isRunning, !isSubmittingPendingEdits,
+              resultSets.indices.contains(selectedResultIndex) else { return }
+        if enabled { maskedNames.insert(name) } else { maskedNames.remove(name) }
+        result = resultSets[selectedResultIndex].masking(maskedNames)
+    }
+
     @Published var result = QueryResultTable.empty {
         didSet { prunePendingCellEdits() }
     }
@@ -203,7 +219,7 @@ final class WorkspaceViewModel: ObservableObject {
     }
 
     var currentEditableTable: SchemaTableDescriptor? {
-        guard selectedBookmark?.engine.supportsRowEditing == true, result.isExplorerGenerated == true,
+        guard maskedNames.isEmpty, selectedBookmark?.engine.supportsRowEditing == true, result.isExplorerGenerated == true,
               let reference = result.sourceTableReference else { return nil }
         return schemaCatalog.first(where: { $0.matches(reference: reference) && ($0.objectKind == nil || $0.objectKind == .table) })
     }
@@ -231,6 +247,7 @@ final class WorkspaceViewModel: ObservableObject {
     /// reported, never through the SQL text. Console results aren't edited while the console holds an open
     /// transaction, whose locks a save on another connection would wait behind.
     var editPlan: ResultEditPlan? {
+        guard maskedNames.isEmpty else { return nil }
         var hasher = Hasher()
         hasher.combine(result.columns.map(\.id))
         hasher.combine(result.columns.map(\.origin))
@@ -863,7 +880,7 @@ final class WorkspaceViewModel: ObservableObject {
                 let transactionOpen = await DatabaseService.shared.consoleHasTransaction(sessionID)
                 await MainActor.run {
                     guard self.runToken == currentRunToken else { return }
-                    self.result = table
+                    self.result = table.masking(self.maskedNames)
                     self.resultSets = completed
                     self.selectedResultIndex = max(0, completed.count - 1)
                     self.hasOpenTransaction = transactionOpen
@@ -895,7 +912,7 @@ final class WorkspaceViewModel: ObservableObject {
                     }
                     self.resultSets = completed
                     self.selectedResultIndex = max(0, completed.count - 1)
-                    self.result = completed.last ?? .empty
+                    self.result = (completed.last ?? .empty).masking(self.maskedNames)
                     self.runProgress = nil
                     // In a script, the tabs show where it stopped; a single statement's error speaks for itself.
                     if statementCount > 1, !(error is CancellationError) {
@@ -951,7 +968,7 @@ final class WorkspaceViewModel: ObservableObject {
         guard proceedDiscardingPendingEdits({ [weak self] in self?.selectResult(index) }) else { return }
         guard resultSets.indices.contains(index) else { return }
         selectedResultIndex = index
-        result = resultSets[index]
+        result = resultSets[index].masking(maskedNames)
         foreignKeys = []
         referencingKeys = []
     }
@@ -1141,7 +1158,7 @@ final class WorkspaceViewModel: ObservableObject {
     }
 
     func exportResultURL(format: QueryResultExportFormat) -> URL? {
-        QueryResultExportService.write(result, format: format)
+        QueryResultExportService.write(result, format: format, masked: !maskedNames.isEmpty)
     }
 
     private func rebuildSchemaSuggestions() {

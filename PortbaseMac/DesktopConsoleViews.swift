@@ -283,6 +283,7 @@ struct DesktopResultsView: View {
                     .labelStyle(.iconOnly)
                     .help(L10n.text("Configure Chart"))
             }
+            if !workspace.result.columns.isEmpty { ResultTools() }
             Menu {
                 Button("CSV") { exportURL = workspace.exportResultURL(format: .csv) }
                 Button("JSON") { exportURL = workspace.exportResultURL(format: .json) }
@@ -492,6 +493,7 @@ struct DesktopSettingsView: View {
         TabView {
             Form {
                 Section { AboutHeader() }
+                PrivacySettings()
                 Section("iCloud") {
                     LabeledContent("Status", value: FileManager.default.ubiquityIdentityToken == nil ? L10n.text("Sign in to iCloud in System Settings.") : L10n.text("iCloud available"))
                     ConnectionSecretSyncToggle()

@@ -35,12 +35,21 @@ struct SSHBastionsView: View {
     @ObservedObject private var store = SSHBastionStore.shared
     @State private var editor: ConnectionProfile?
     @State private var pendingDeletion: SSHBastion?
+    @State private var terminal: ConnectionProfile?
+    @State private var files: ConnectionProfile?
 
     var body: some View {
         PortbaseSheet(L10n.text("SSH Bastions")) {
             Form {
                 ForEach(store.bastions) { bastion in
                     LabeledContent {
+                        Menu {
+                            Button("Open SSH Terminal", systemImage: "terminal") { terminal = store.draft(for: bastion) }
+                            Button { files = store.draft(for: bastion) } label: { Label { Text(verbatim: "SFTP") } icon: { Image(systemName: "folder") } }
+                        } label: {
+                            Label("SSH Terminal", systemImage: "terminal").labelStyle(.iconOnly)
+                                .frame(minWidth: Sizes.control, minHeight: Sizes.control)
+                        }
                         Button("Edit", systemImage: "pencil") { editor = store.draft(for: bastion) }
                             .buttonStyle(.borderless)
                             .frame(minHeight: Sizes.control)
@@ -62,6 +71,8 @@ struct SSHBastionsView: View {
         }
         .portbaseSheetNavigation()
         .sheet(item: $editor) { SSHBastionEditor(original: $0) }
+        .sheet(item: $terminal) { SSHTerminalView(profile: $0) }
+        .sheet(item: $files) { SFTPBrowser(profile: $0) }
         .alert("Delete SSH Bastion?", isPresented: Binding(
             get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }
         ), presenting: pendingDeletion) { bastion in

@@ -127,6 +127,39 @@ final class DataTransferServiceTests: XCTestCase {
 
     /// A file's rows go to MySQL, MariaDB and PostgreSQL several to a statement. Every value still arrives as
     /// it was written, and one row the table refuses leaves nothing behind.
+    func testCopyToNewTablePreservesRowsAndRejectsOverwrite() async throws {
+        guard let port = Int(ProcessInfo.processInfo.environment["PORTSQL_TEST_MYSQL_PORT"] ?? "") else {
+            throw XCTSkip("Local MySQL fixture is not configured")
+        }
+        let profile = ConnectionProfile(name: "Copy fixture", engine: .mysql, host: "127.0.0.1", port: port,
+            username: "test_username", password: "test_password", defaultDatabase: "test_database", transportSecurityMode: .plaintext)
+        let service = DatabaseService.shared
+        let name = "source_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let destination = "copy_" + name
+        let sourceSQL = DataTransferCodec.identifier(name, engine: .mysql)
+        let targetSQL = DataTransferCodec.identifier(destination, engine: .mysql)
+        let cleanup = "DROP TABLE IF EXISTS \(sourceSQL), \(targetSQL)"
+        _ = try await service.execute(query: "CREATE TABLE \(sourceSQL) (id INT, note VARCHAR(80))", profile: profile, policy: .mutation())
+        do {
+            _ = try await service.execute(query: "INSERT INTO \(sourceSQL) VALUES (?, ?), (?, ?)",
+                values: [.integer(1), .string("O'Brien"), .integer(2), .null], profile: profile, policy: .mutation(expectedAffectedRows: 2))
+            let schema = try await service.loadSchema(profile: profile)
+            let table = try XCTUnwrap(schema.first { $0.name == name })
+            let preview = try await service.previewCopy(from: profile, table: table, to: profile.duplicate(), name: destination)
+            try await service.copyTable(preview, policy: .mutation())
+            do {
+                try await service.copyTable(preview, policy: .mutation())
+                XCTFail("Existing tables must be preserved")
+            } catch {}
+            let copied = try await service.execute(query: "SELECT note FROM \(targetSQL) ORDER BY id", profile: profile, policy: .readOnly)
+            XCTAssertEqual(copied.rows.map(\.cells), [[.text("O'Brien")], [.null]])
+        } catch {
+            _ = try? await service.execute(query: cleanup, profile: profile, policy: .mutation())
+            throw error
+        }
+        _ = try await service.execute(query: cleanup, profile: profile, policy: .mutation())
+    }
+
     func testSQLImportSendsRowsInBatchesAndRollsBackWhole() async throws {
         var exercised = false
         for engine in [DatabaseEngine.mysql, .mariadb, .postgresql] {

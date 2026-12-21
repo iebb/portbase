@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "Portbase";
 
 "NSLocalNetworkUsageDescription" = "Portbaseはローカルネットワークのデータベースサーバーに接続します。";
+"NSFaceIDUsageDescription" = "Portbase のロックを解除";

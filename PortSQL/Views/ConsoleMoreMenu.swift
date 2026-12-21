@@ -37,7 +37,7 @@ struct ConsoleMoreMenu: View {
                 Button("Import Data…", systemImage: "square.and.arrow.down") { present(.importData) }
                     .disabled(workspace.selectedBookmark?.isReadOnly != false || workspace.selectedBookmark?.engine.supportsDataImport != true)
                 Button("Export All Rows…", systemImage: "arrow.down.doc") { present(.exportData) }
-                    .disabled(workspace.selectedBookmark?.engine.supportsFullExport != true)
+                    .disabled(!workspace.maskedNames.isEmpty || workspace.selectedBookmark?.engine.supportsFullExport != true)
             }
             if workspace.canExplainAnalyze {
                 Section {

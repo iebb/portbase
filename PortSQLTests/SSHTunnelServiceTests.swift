@@ -7,6 +7,29 @@ import NIOSSH
 import XCTest
 
 final class SSHTunnelServiceTests: XCTestCase {
+    func testSFTPUsesSubsystemAndRoundTripsFileWithoutOverwrite() async throws {
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 2)
+        addTeardownBlock { try await group.shutdownGracefully() }
+        let server = try await makeSSHServer(group: group, authDelegate: TestPasswordDelegate()) { channel, type in
+            guard case .session = type else { return channel.eventLoop.makeFailedFuture(TestTunnelError.invalidData) }
+            return channel.pipeline.addHandler(TestSFTPServer())
+        }.get()
+        addTeardownBlock { try await server.close().get() }
+        let profile = try sshProfile(for: server)
+        var client = try await SFTPClient.open(SSHLogin(profile), service: SSHTunnelService(hostKeyStore: SSHTunnelMemoryHostKeyStore()))
+        defer { client.close() }
+        let payload = Data((0..<40000).map { UInt8(truncatingIfNeeded: $0) })
+        _ = try await client.transfer("./file", upload: payload)
+        let listing = try await client.list(".")
+        XCTAssertEqual(listing.map(\.name), ["file"])
+        do {
+            _ = try await client.transfer("./file", upload: Data())
+            XCTFail("Overwriting a file must fail")
+        } catch SFTPFailure.status(4) {}
+        let downloaded = try await client.transfer("./file")
+        XCTAssertEqual(downloaded, payload)
+    }
+
     func testTerminalNegotiatesPTYAndExchangesBytes() async throws {
         let service = SSHTunnelService(hostKeyStore: SSHTunnelMemoryHostKeyStore())
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 2)
@@ -270,6 +293,85 @@ final class SSHTunnelServiceTests: XCTestCase {
         let response = try await promise.futureResult.get()
         try? await channel.close().get()
         return response
+    }
+}
+
+private final class TestSFTPServer: ChannelInboundHandler, @unchecked Sendable {
+    typealias InboundIn = SSHChannelData
+    typealias OutboundOut = SSHChannelData
+    private var file: [UInt8]?
+    private var listed = false
+    private var buffer = ByteBuffer()
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if let request = event as? SSHChannelRequestEvent.SubsystemRequest, request.subsystem == "sftp" {
+            context.triggerUserOutboundEvent(ChannelSuccessEvent(), promise: nil)
+        } else {
+            context.triggerUserOutboundEvent(ChannelFailureEvent(), promise: nil)
+        }
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        guard case .byteBuffer(var bytes) = unwrapInboundIn(data).data else { return }
+        buffer.writeBuffer(&bytes)
+        guard let length = buffer.getInteger(at: buffer.readerIndex, as: UInt32.self), buffer.readableBytes >= 4 + Int(length) else { return }
+        buffer.moveReaderIndex(forwardBy: 4)
+        guard var packet = buffer.readSlice(length: Int(length)),
+              let action = packet.readInteger(as: UInt8.self), let id = packet.readInteger(as: UInt32.self) else { return }
+        var body = ByteBuffer()
+        var kind: UInt8 = 101
+        var status = UInt32(0)
+        switch action {
+        case 1:
+            kind = 2
+            XCTAssertEqual(id, 3)
+        case 11:
+            kind = 102
+            body.writeInteger(UInt32(0))
+        case 12 where !listed:
+            listed = true
+            kind = 104
+            body.writeInteger(UInt32(1))
+            body.writeInteger(UInt32(4))
+            body.writeString("file")
+            body.writeInteger(UInt64(0))
+        case 12:
+            status = 1
+        case 3:
+            guard let count = packet.readInteger(as: UInt32.self), packet.readString(length: Int(count)) == "./file",
+                  let flags = packet.readInteger(as: UInt32.self) else { return }
+            if flags != 1 {
+                XCTAssertEqual(flags, 0x2a)
+                if file != nil { status = 4; break }
+                file = []
+            }
+            kind = 102
+            body.writeInteger(UInt32(0))
+        case 5, 6:
+            guard packet.readInteger(as: UInt32.self) == 0, let offset = packet.readInteger(as: UInt64.self),
+                  let length = packet.readInteger(as: UInt32.self) else { return }
+            if action == 6 {
+                XCTAssertEqual(file?.count, Int(offset))
+                file?.append(contentsOf: packet.readBytes(length: Int(length)) ?? [])
+            } else if let file, offset < file.count {
+                let chunk = file.dropFirst(Int(offset)).prefix(Int(length))
+                kind = 103
+                body.writeInteger(UInt32(chunk.count))
+                body.writeBytes(chunk)
+            } else { status = 1 }
+        case 4: break
+        default: status = 8
+        }
+        if kind == 101 { body.writeInteger(status) }
+        var response = ByteBuffer()
+        response.writeInteger(UInt32(5 + body.readableBytes))
+        response.writeInteger(kind)
+        response.writeInteger(id)
+        response.writeBuffer(&body)
+        for part in [response.readSlice(length: 2)!, response] {
+            let data = SSHChannelData(type: .channel, data: .byteBuffer(part))
+            context.writeAndFlush(wrapOutboundOut(data), promise: nil)
+        }
     }
 }
 

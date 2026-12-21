@@ -161,7 +161,7 @@ extension WorkspaceViewModel {
     /// A result cell's own actions, for both platforms' grids: clone the row, and open the rows it
     /// references or that reference it. Deleting and reverting act on the whole selection in the grid.
     func gridRowActions(rowIndex: Int, columnIndex: Int) -> [ResultGridRowAction] {
-        guard result.rows.indices.contains(rowIndex), result.columns.indices.contains(columnIndex) else { return [] }
+        guard maskedNames.isEmpty, result.rows.indices.contains(rowIndex), result.columns.indices.contains(columnIndex) else { return [] }
         let row = result.rows[rowIndex]
         let names = Set(result.columns.map(\.name))
         var actions: [ResultGridRowAction] = []

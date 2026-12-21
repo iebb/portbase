@@ -3,8 +3,8 @@ import SwiftUI
 
 @main
 struct PortSQLApp: App {
-    @StateObject private var bookmarkStore = BookmarkStore(cloudSyncEnabled: !WorkspaceFileStore.isTestHost)
-    @StateObject private var libraryStore = WorkspaceLibraryStore(directory: WorkspaceFileStore.directory, cloudSyncEnabled: !WorkspaceFileStore.isTestHost)
+    @StateObject private var bookmarkStore = WorkspaceStores.bookmarks
+    @StateObject private var libraryStore = WorkspaceStores.library
     @StateObject private var consoles = ConsoleStore()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -14,7 +14,7 @@ struct PortSQLApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            ProtectedWorkspace { RootView() }
                 .environmentObject(bookmarkStore)
                 .environmentObject(libraryStore)
                 .environmentObject(consoles.active.workspace)

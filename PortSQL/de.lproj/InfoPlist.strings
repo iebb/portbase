@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "Portbase";
 
 "NSLocalNetworkUsageDescription" = "Portbase verbindet sich mit Datenbankservern in deinem lokalen Netzwerk.";
+"NSFaceIDUsageDescription" = "Portbase entsperren";

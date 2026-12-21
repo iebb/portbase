@@ -81,11 +81,15 @@ struct DataImportPlan: Sendable {
             let columns = included.map { DataTransferCodec.identifier($0.targetName, engine: engine) }.joined(separator: ", ")
             return "INSERT INTO \(DataTransferCodec.identifier(tableName, engine: engine)) (\(columns)) FORMAT JSONEachRow"
         }
-        let columns = included.map { DataTransferCodec.identifier($0.targetName, engine: engine) }.joined(separator: ", ")
+        return Self.insertSQL(engine: engine, schemaName: schemaName, tableName: tableName, names: included.map(\.targetName), rows: rows)
+    }
+
+    static func insertSQL(engine: DatabaseEngine, schemaName: String, tableName: String, names: [String], rows: Int) -> String {
+        let columns = names.map { DataTransferCodec.identifier($0, engine: engine) }.joined(separator: ", ")
         var values = ""
         for row in 0..<max(1, rows) {
-            let first = row * included.count
-            values += (row == 0 ? "(" : ", (") + included.indices.map { engine == .postgresql ? "$\(first + $0 + 1)" : "?" }.joined(separator: ", ") + ")"
+            let first = row * names.count
+            values += (row == 0 ? "(" : ", (") + names.indices.map { engine == .postgresql ? "$\(first + $0 + 1)" : "?" }.joined(separator: ", ") + ")"
         }
         return "INSERT INTO \(DataTransferCodec.qualifiedTable(schema: schemaName, table: tableName, engine: engine)) (\(columns)) VALUES \(values)"
     }

@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "Portbase";
 
 "NSLocalNetworkUsageDescription" = "Portbase 連線至本機網路中的資料庫伺服器。";
+"NSFaceIDUsageDescription" = "解鎖 Portbase";
