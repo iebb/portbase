@@ -1,0 +1,113 @@
+name: Portbase desktop previews
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'Desktop/**'
+      - '.github/workflows/desktop.yml'
+      - 'PortSQL/*.lproj/Localizable.strings'
+      - 'logo.png'
+      - 'LICENSE'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a new desktop preview after both smoke tests pass
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32
+            executable: Portbase.exe
+            archive: windows-x64.zip
+          - os: ubuntu-latest
+            target: linux
+            executable: Portbase
+            archive: linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Desktop
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: Desktop/package-lock.json
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+      - run: npm run package -- ${{ matrix.target }}
+      - name: Run the packaged desktop client
+        shell: bash
+        env:
+          PORTBASE_EXECUTABLE: ${{ github.workspace }}/build/desktop/Portbase-${{ matrix.target }}-x64/${{ matrix.executable }}
+        run: |
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            xvfb-run -a node tests/smoke.cjs
+          else
+            node tests/smoke.cjs
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Portbase-${{ matrix.target }}-x64
+          path: |
+            build/desktop/Portbase-*-${{ matrix.archive }}
+            build/desktop/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish Windows and Linux preview
+    needs: desktop
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: portbase-desktop-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: Portbase-*-x64
+          path: packages
+      - name: Verify archives and publish the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' Desktop/package.json)
+          tag="desktop-v$version"
+          win="Portbase-$version-windows-x64.zip"
+          linux="Portbase-$version-linux-x64.tar.gz"
+          mkdir dist
+          for target in win32 linux; do
+            dir="packages/Portbase-$target-x64"
+            (cd "$dir" && sha256sum --check --strict SHA256SUMS)
+          done
+          cp "packages/Portbase-win32-x64/$win" "packages/Portbase-linux-x64/$linux" dist/
+          (cd dist && sha256sum "$win" "$linux" > SHA256SUMS)
+          if gh release view "$tag" --json url --jq .url; then
+            echo "Version $version already exists. Its files are unchanged."
+            exit 0
+          fi
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" \
+            --title "Portbase Desktop $version for Windows and Linux" \
+            --notes-file Desktop/RELEASE.md \
+            "dist/$win" "dist/$linux" dist/SHA256SUMS

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Portbase</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="generated/ui.js"></script>
+</head>
+<body>
+  <aside>
+    <header><img alt="" src="generated/icon.png">Portbase</header>
+    <button id="connection" data-icon="Database"><span id="database"></span><i data-icon="ChevronsUpDown"></i></button>
+    <div id="security"></div>
+    <button id="new" data-icon="Plus" data-t="New Connection"></button>
+    <div class="search"><i data-icon="Search"></i><input type="search" id="search" data-placeholder="Search tables"></div>
+    <section>
+      <div class="heading"><span data-t="Tables"></span><button id="refresh" data-icon="RefreshCw" data-tip="Refresh"></button></div>
+      <div id="tables"></div>
+      <div class="heading"><span data-t="Saved Queries"></span><button id="save" data-icon="BookmarkPlus" data-tip="Save Query"></button></div>
+      <div id="saved"></div>
+      <div class="heading"><span data-t="History"></span><button id="clear" data-icon="Trash2" data-tip="Clear Query History"></button></div>
+      <div id="history"></div>
+    </section>
+    <select id="monitor" hidden data-tip="Server Monitor"></select>
+  </aside>
+  <main>
+    <div class="bar tabs"><div id="tabs"></div><button id="add" data-icon="Plus" data-tip="New Console"></button></div>
+    <div class="bar actions">
+      <button class="primary" id="run" data-icon="Play" data-t="Run" title="Ctrl + Enter"></button>
+      <button hidden id="cancel" data-icon="Square" data-t="Cancel Query"></button>
+      <button id="explain" data-icon="Workflow" data-t="Explain"></button>
+      <button id="format" data-icon="AlignLeft" data-t="Format"></button>
+      <button id="bookmark" data-icon="Bookmark" data-t="Save"></button>
+      <div class="spacer"></div>
+      <label class="timeout"><i data-icon="Timer"></i><input id="timeout" type="number" min="1" max="300" value="30">s</label>
+    </div>
+    <div id="editor"></div>
+    <div id="splitter"></div>
+    <div id="tools" class="bar">
+      <button id="grid" data-icon="Table2" data-t="Results" class="active"></button>
+      <button id="chart" data-icon="ChartColumn" data-t="Chart"></button>
+      <div class="spacer"></div>
+      <input type="search" id="filter" data-placeholder="Filter">
+      <button id="mask" data-icon="EyeOff" data-tip="Mask Columns"></button>
+      <button id="copy" data-icon="Copy" data-tip="Copy with Headers"></button>
+      <select id="export" data-tip="Export Results"><option value="" data-t="Export"></option><option value="csv">CSV</option><option value="json">JSON</option></select>
+    </div>
+    <div id="result"></div>
+    <footer><span id="status" role="status"></span><span id="engine"></span></footer>
+  </main>
+  <dialog id="login">
+    <form id="connectForm" autocomplete="off">
+      <h2 data-t="New Connection"></h2>
+      <select id="type" data-tip="Database"></select>
+      <div id="remote" hidden>
+        <div class="pair"><label><span data-t="Host"></span><input id="host" required></label><label><span data-t="Port"></span><input id="port" type="number" min="1" max="65535" required></label></div>
+        <label><span data-t="Database"></span><input id="db" required></label>
+        <label><span data-t="Username"></span><input id="user" required></label>
+        <label><span data-t="Password"></span><input type="password" autocomplete="off" id="password"></label>
+        <label><span data-t="Transport Security"></span><select id="mode"></select></label>
+        <div class="warning" id="warning"></div>
+      </div>
+      <label><input type="checkbox" id="readonly" checked><span data-t="Read-only"></span></label>
+      <button type="button" id="sample" data-icon="Database" data-t="Open Sample Database"></button>
+      <div class="error" role="alert" id="problem"></div>
+      <div class="buttons">
+        <button type="button" id="dismiss" data-t="Cancel"></button>
+        <button id="create" data-t="Create"></button>
+        <button class="primary" id="connect" data-t="Open"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="popup"><form id="fields">
+    <h2></h2><div id="inputs"></div>
+    <div class="buttons"><button id="back" type="button" data-t="Cancel"></button><button class="primary" data-t="Apply"></button></div>
+  </form></dialog>
+</body>
+</html>

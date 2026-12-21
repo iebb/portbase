@@ -1,0 +1,62 @@
+{
+  "en": {
+    "Mask Columns": "Mask Columns",
+    "Locks": "Locks",
+    "Replication": "Replication",
+    "Server Monitor": "Server Monitor"
+  },
+  "de": {
+    "Mask Columns": "Spalten maskieren",
+    "Locks": "Sperren",
+    "Replication": "Replikation",
+    "Server Monitor": "Serverüberwachung"
+  },
+  "es": {
+    "Mask Columns": "Ocultar valores",
+    "Locks": "Bloqueos",
+    "Replication": "Replicación",
+    "Server Monitor": "Monitor del servidor"
+  },
+  "fr": {
+    "Mask Columns": "Masquer les colonnes",
+    "Locks": "Verrous",
+    "Replication": "Réplication",
+    "Server Monitor": "Suivi du serveur"
+  },
+  "ja": {
+    "Mask Columns": "列をマスク",
+    "Locks": "ロック",
+    "Replication": "レプリケーション",
+    "Server Monitor": "サーバーモニタ"
+  },
+  "ko": {
+    "Mask Columns": "열 마스킹",
+    "Locks": "잠금",
+    "Replication": "복제",
+    "Server Monitor": "서버 모니터"
+  },
+  "pt-BR": {
+    "Mask Columns": "Mascarar colunas",
+    "Locks": "Bloqueios",
+    "Replication": "Replicação",
+    "Server Monitor": "Monitor do servidor"
+  },
+  "ru": {
+    "Mask Columns": "Скрыть значения",
+    "Locks": "Блокировки",
+    "Replication": "Репликация",
+    "Server Monitor": "Монитор сервера"
+  },
+  "zh-Hans": {
+    "Mask Columns": "遮盖列",
+    "Locks": "锁",
+    "Replication": "复制状态",
+    "Server Monitor": "服务器监控"
+  },
+  "zh-Hant": {
+    "Mask Columns": "遮蔽欄位",
+    "Locks": "鎖定",
+    "Replication": "複寫狀態",
+    "Server Monitor": "伺服器監控"
+  }
+}
