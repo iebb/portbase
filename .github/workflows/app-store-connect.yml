@@ -3,6 +3,9 @@ name: App Store Connect
 on:
   push:
     branches: [master]
+    paths-ignore:
+      - 'Desktop/**'
+      - '.github/workflows/desktop.yml'
   workflow_dispatch:
 
 permissions:
